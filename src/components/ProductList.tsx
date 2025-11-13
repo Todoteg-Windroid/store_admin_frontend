@@ -224,7 +224,7 @@ export default function ProductList() {
         headerName: 'Categorías',
         width: 200,
         renderCell: (params) => (
-          <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', gap: 0.5, flexWrap: 'wrap' }}>
             {params.value?.slice(0, 2).map((tag: any) => (
               <Chip
                 key={tag.id}
@@ -319,7 +319,7 @@ export default function ProductList() {
             rowCount={totalElements || 0}
             columns={columns}
             pagination
-            sortingMode="server"
+            sortingMode="client"
             filterMode="server"
             paginationMode="server"
             paginationModel={paginationModel}
