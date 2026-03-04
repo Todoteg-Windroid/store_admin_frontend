@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useNavigate } from 'react-router';
 import { useDispatch, useSelector } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
+import { extractErrorMessage } from '../utils/errorUtils';
 import { AccionesProduct } from '../store/actions/product';
 import ProductForm, {
   type FormFieldValue,
@@ -9,12 +10,10 @@ import ProductForm, {
 } from './ProductForm';
 import PageContainer from './PageContainer';
 import type { CreateProductRequest } from '../models/Product';
-import { AccionesSize } from '../store/actions/size';
-import { AccionesColor } from '../store/actions/color';
 import { AccionesTag } from '../store/actions/tag';
-import { listaSizesSelector } from '../store/selectors/size';
-import { listaColorsSelector } from '../store/selectors/color';
+import { AccionesVariant } from '../store/actions/variant';
 import { listaTagsSelector } from '../store/selectors/tag';
+import { listaVariantesSelector } from '../store/selectors/variant';
 
 const generateSlug = (title: string): string => {
   return title
@@ -27,9 +26,9 @@ const generateSlug = (title: string): string => {
 
 const INITIAL_FORM_VALUES: Partial<ProductFormState['values']> = {
   status: 'draft',
-  sizeIds: [],
-  colorIds: [],
   tagIds: [],
+  attributes: {},
+  variants: []
 };
 
 // Validación simple
@@ -52,10 +51,6 @@ const validateProduct = (values: Partial<CreateProductRequest>) => {
     errors.price = 'El precio debe ser mayor a 0';
   }
 
-  if (values.stock === undefined || values.stock < 0) {
-    errors.stock = 'El stock no puede ser negativo';
-  }
-
   return { errors, isValid: Object.keys(errors).length === 0 };
 };
 
@@ -65,15 +60,13 @@ export default function ProductCreate() {
   const notifications = useNotifications();
 
   // Cargar datos necesarios para el formulario
-  const sizes = useSelector(listaSizesSelector) || [];
-  const colors = useSelector(listaColorsSelector) || [];
   const tags = useSelector(listaTagsSelector) || [];
+  const variantTypes = useSelector(listaVariantesSelector) || [];
 
 React.useEffect(() => {
-    // Cargar sizes, colors y tags al montar el componente
-    dispatch(AccionesSize.obtenerSizes());
-    dispatch(AccionesColor.obtenerColors());
+    // Cargar tags y variantTypes al montar el componente
     dispatch(AccionesTag.obtenerTags());
+    dispatch(AccionesVariant.obtenerVariantes());
   }, [dispatch]);
 
   const [formState, setFormState] = React.useState<ProductFormState>(() => ({
@@ -112,13 +105,6 @@ React.useEffect(() => {
     [],
   );
 
-  const handleFormReset = React.useCallback(() => {
-    setFormState({
-      values: INITIAL_FORM_VALUES,
-      errors: {},
-    });
-  }, []);
-
   const handleFormSubmit = React.useCallback(async () => {
     const { errors, isValid } = validateProduct(formState.values as CreateProductRequest);
     
@@ -146,7 +132,7 @@ React.useEffect(() => {
       navigate('/products');
     } catch (createError) {
       notifications.show(
-        `Error al crear producto: ${(createError as Error).message}`,
+        extractErrorMessage(createError),
         {
           severity: 'error',
           autoHideDuration: 3000,
@@ -164,10 +150,8 @@ React.useEffect(() => {
         formState={formState}
         onFieldChange={handleFormFieldChange}
         onSubmit={handleFormSubmit}
-        onReset={handleFormReset}
         submitButtonLabel="Crear"
-        sizes={sizes}
-        colors={colors}
+        variantTypes={variantTypes}
         tags={tags}
       />
     </PageContainer>

@@ -1,3 +1,5 @@
+import type { VariantOptionDTO } from './Variant';
+
 export interface SizeDTO {
     id: number;
     name: string;
@@ -6,6 +8,7 @@ export interface SizeDTO {
 export interface ColorDTO {
     id: number;
     name: string;
+    hexCode?: string;
 }
 
 export interface TagDTO {
@@ -19,6 +22,14 @@ export interface ImageDTO {
     url: string;
 }
 
+export interface ProductVariantDTO {
+    id: number;
+    options: VariantOptionDTO[];
+    stock: number;
+    sku: string;
+    imageUrl?: string;
+}
+
 export interface Product {
     id: number;
     title: string;
@@ -28,11 +39,13 @@ export interface Product {
     stock: number;
     status: 'draft' | 'published';
     published: string;
-    sizes: SizeDTO[];
-    colors: ColorDTO[];
     tags: TagDTO[];
     images: ImageDTO[];
+    attributes?: Record<string, string>;
+    variants?: ProductVariantDTO[];
 }
+
+export interface ProductDetailDTO extends Product {}
 
 export interface PaginaProduct {
     content: Product[];
@@ -63,16 +76,23 @@ export interface PaginaProduct {
     empty: boolean;
 }
 
+export interface ProductVariantRequestDTO {
+    id?: number;
+    optionIds?: number[];
+    stock: number;
+    sku: string;
+    imageUrl?: string;
+}
+
 export interface CreateProductRequest {
     title: string;
     price: number;
     description: string;
     slug: string;
-    stock: number;
     status: 'draft' | 'published';
-    sizeIds: number[];
-    colorIds: number[];
     tagIds: number[];
+    attributes?: Record<string, string>;
+    variants?: ProductVariantRequestDTO[];
 }
 
 export interface UpdateProductRequest {
@@ -80,11 +100,10 @@ export interface UpdateProductRequest {
     price?: number;
     description?: string;
     slug?: string;
-    stock?: number;
     status?: 'draft' | 'published';
-    sizeIds?: number[];
-    colorIds?: number[];
     tagIds?: number[];
+    attributes?: Record<string, string>;
+    variants?: ProductVariantRequestDTO[];
 }
 
 export interface UploadImageRequest {

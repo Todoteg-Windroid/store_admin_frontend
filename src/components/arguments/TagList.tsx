@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { extractErrorMessage } from '../../utils/errorUtils';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -108,7 +109,7 @@ export default function TagList() {
       loadData();
     } catch (error) {
       notifications.show(
-        `Error: ${(error as Error).message}`,
+        extractErrorMessage(error),
         { severity: 'error' }
       );
     }
@@ -132,7 +133,7 @@ export default function TagList() {
         loadData();
       } catch (error) {
         notifications.show(
-          `Error al eliminar: ${(error as Error).message}`,
+          extractErrorMessage(error),
           { severity: 'error' }
         );
       }

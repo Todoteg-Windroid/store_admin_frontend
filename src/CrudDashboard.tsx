@@ -23,8 +23,14 @@ import ProductEdit from './components/ProductEdit';
 import ProductShow from './components/ProductShow';
 import ProductImages from './components/ProductImages';
 import TagList from './components/arguments/TagList';
-import SizeList from './components/arguments/SizeList';
-import ColorList from './components/arguments/ColorList';
+import VariantTypeList from './components/arguments/VariantTypeList';
+import VideoList from './components/VideoList';
+import VideoCreate from './components/VideoCreate';
+import VideoEdit from './components/VideoEdit';
+import OrderList from './components/OrderList';
+import OrderShow from './components/OrderShow';
+import UserList from './components/UserList';
+import UserShow from './components/UserShow';
 
 
 
@@ -87,18 +93,42 @@ const router = createHashRouter([
         element: <TagList />,
       },
       {
-        path: '/sizes',
-        element: <SizeList />,
+        path: '/variants',
+        element: <VariantTypeList />,
       },
       {
-        path: '/colors',
-        element: <ColorList />,
+        path: '/videos',
+        element: <VideoList />,
+      },
+      {
+        path: '/videos/new',
+        element: <VideoCreate />,
+      },
+      {
+        path: '/videos/:videoId/edit',
+        element: <VideoEdit />,
+      },
+      {
+        path: '/orders',
+        element: <OrderList />,
+      },
+      {
+        path: '/orders/:orderId',
+        element: <OrderShow />,
+      },
+      {
+        path: '/users',
+        element: <UserList />,
+      },
+      {
+        path: '/users/:userId',
+        element: <UserShow />,
       },
 
       // Fallback route for the example routes in dashboard sidebar items
       {
         path: '*',
-        Component: ProductList,
+        Component: OrderList,
       },
     ],
   },

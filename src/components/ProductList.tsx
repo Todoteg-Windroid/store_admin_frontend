@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { extractErrorMessage } from '../utils/errorUtils';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -29,9 +30,7 @@ import {
   listaProductosSelector,
   obtenerProductosEnProgresoSelector,
   errorObtenerProductosSelector,
-  paginaActualProductosSelector,
   totalElementosProductosSelector,
-  elementosPorPaginaProductosSelector,
 } from '../store/selectors/product';
 import PageContainer from './PageContainer';
 import {type Product} from '../models/Product';
@@ -51,9 +50,7 @@ export default function ProductList() {
   const products = useSelector(listaProductosSelector);
   const isLoading = useSelector(obtenerProductosEnProgresoSelector);
   const error = useSelector(errorObtenerProductosSelector);
-  const currentPage = useSelector(paginaActualProductosSelector);
   const totalElements = useSelector(totalElementosProductosSelector);
-  const pageSize = useSelector(elementosPorPaginaProductosSelector);
 
   const [paginationModel, setPaginationModel] = React.useState<GridPaginationModel>({
     page: searchParams.get('page') ? Number(searchParams.get('page')) : 0,
@@ -171,7 +168,7 @@ export default function ProductList() {
           loadData();
         } catch (deleteError) {
           notifications.show(
-            `Error al eliminar producto: ${(deleteError as Error).message}`,
+            extractErrorMessage(deleteError),
             {
               severity: 'error',
               autoHideDuration: 3000,

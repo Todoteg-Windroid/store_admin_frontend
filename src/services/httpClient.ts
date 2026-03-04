@@ -151,12 +151,14 @@ const get = (path: string, config?: any, strict = true) => enforceSecurity(http.
 const del = (path: string, strict = true) => enforceSecurity(http.delete(path), strict);
 const put = (path: string, request: any, strict = true) => enforceSecurity(http.put(path, request), strict);
 const post = (path: string, request: any, config?: any, strict = true) => enforceSecurity(http.post(path, request, config), strict);
+const patch = (path: string, request?: any, config?: any, strict = true) => enforceSecurity(http.patch(path, request, config), strict);
 
 const httpClient = {
     get,
     delete: del,
     put,
-    post
+    post,
+    patch
 };
 
 export default httpClient;

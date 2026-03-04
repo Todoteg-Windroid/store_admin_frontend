@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { extractErrorMessage } from '../../utils/errorUtils';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -47,7 +48,7 @@ export default function ColorList() {
 
   const [openDialog, setOpenDialog] = React.useState(false);
   const [editingColor, setEditingColor] = React.useState<Color | null>(null);
-  const [formData, setFormData] = React.useState({ name: '' });
+  const [formData, setFormData] = React.useState({ name: '', hexCode: '#000000' });
 
   const loadData = React.useCallback(() => {
     dispatch(AccionesColor.obtenerColors());
@@ -65,20 +66,20 @@ export default function ColorList() {
 
   const handleOpenCreate = React.useCallback(() => {
     setEditingColor(null);
-    setFormData({ name: '' });
+    setFormData({ name: '', hexCode: '#000000' });
     setOpenDialog(true);
   }, []);
 
   const handleOpenEdit = React.useCallback((color: Color) => () => {
     setEditingColor(color);
-    setFormData({ name: color.name });
+    setFormData({ name: color.name, hexCode: color.hexCode || '#000000' });
     setOpenDialog(true);
   }, []);
 
   const handleCloseDialog = React.useCallback(() => {
     setOpenDialog(false);
     setEditingColor(null);
-    setFormData({ name: '' });
+    setFormData({ name: '', hexCode: '#000000' });
   }, []);
 
   const handleSubmit = React.useCallback(async (e: React.FormEvent) => {
@@ -94,11 +95,13 @@ export default function ColorList() {
         await dispatch(AccionesColor.actualizarColor({
           ...editingColor,
           name: formData.name,
+          hexCode: formData.hexCode,
         }));
         notifications.show('Color actualizado exitosamente', { severity: 'success' });
       } else {
         await dispatch(AccionesColor.crearColor({
           name: formData.name,
+          hexCode: formData.hexCode,
         }));
         notifications.show('Color creado exitosamente', { severity: 'success' });
       }
@@ -106,7 +109,7 @@ export default function ColorList() {
       loadData();
     } catch (error) {
       notifications.show(
-        `Error: ${(error as Error).message}`,
+        extractErrorMessage(error),
         { severity: 'error' }
       );
     }
@@ -130,7 +133,7 @@ export default function ColorList() {
         loadData();
       } catch (error) {
         notifications.show(
-          `Error al eliminar: ${(error as Error).message}`,
+          extractErrorMessage(error),
           { severity: 'error' }
         );
       }
@@ -140,6 +143,16 @@ export default function ColorList() {
   const columns = React.useMemo<GridColDef[]>(
     () => [
       { field: 'id', headerName: 'ID', width: 80 },
+      {
+        field: 'hexCode',
+        headerName: 'Color',
+        width: 80,
+        renderCell: ({ value }) => (
+          <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+            <Box sx={{ width: 28, height: 28, borderRadius: 1, backgroundColor: value || '#ccc', border: '1px solid #ddd' }} />
+          </Box>
+        ),
+      },
       { field: 'name', headerName: 'Nombre', flex: 1, minWidth: 200 },
       {
         field: 'actions',
@@ -221,12 +234,30 @@ export default function ColorList() {
               <TextField
                 label="Nombre"
                 value={formData.name}
-                onChange={(e) => setFormData({ name: e.target.value })}
+                onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
                 required
                 fullWidth
                 autoFocus
                 placeholder="Ej: Rojo Ferrari, Azul Marino"
               />
+              <Box>
+                <Stack direction="row" spacing={2} alignItems="center">
+                  <input
+                    type="color"
+                    value={formData.hexCode}
+                    onChange={(e) => setFormData(prev => ({ ...prev, hexCode: e.target.value }))}
+                    style={{ width: 56, height: 40, padding: 0, border: 'none', cursor: 'pointer', borderRadius: 4 }}
+                  />
+                  <TextField
+                    label="Código Hex"
+                    value={formData.hexCode}
+                    onChange={(e) => setFormData(prev => ({ ...prev, hexCode: e.target.value }))}
+                    fullWidth
+                    placeholder="#FF0000"
+                    size="small"
+                  />
+                </Stack>
+              </Box>
             </Stack>
           </DialogContent>
           <DialogActions>

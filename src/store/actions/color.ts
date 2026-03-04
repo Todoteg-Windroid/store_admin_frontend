@@ -5,6 +5,7 @@ import { colorsUrl } from '../../constants/serviceUrl';
 export interface Color {
     id: number;
     name: string;
+    hexCode: string;
 }
 
 export enum TipoAccionesColor {

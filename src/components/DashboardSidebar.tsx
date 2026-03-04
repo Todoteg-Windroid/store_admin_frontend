@@ -10,6 +10,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import DescriptionIcon from '@mui/icons-material/Description';
 import LayersIcon from '@mui/icons-material/Layers';
+import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
 import { matchPath, useLocation } from 'react-router';
 import DashboardSidebarContext from '../context/DashboardSidebarContext';
 import { DRAWER_WIDTH, MINI_DRAWER_WIDTH } from '../constants';
@@ -132,31 +133,45 @@ export default function DashboardSidebar({
               width: mini ? MINI_DRAWER_WIDTH : 'auto',
             }}
           >
-            <DashboardSidebarHeaderItem>Main items</DashboardSidebarHeaderItem>
+            <DashboardSidebarHeaderItem>Tienda</DashboardSidebarHeaderItem>
             <DashboardSidebarPageItem
-              id="usuarios"
-              title="Usuarios"
-              icon={<PersonIcon />}
-              href="/employees"
-              selected={!!matchPath('/employees/*', pathname) || pathname === '/'}
+              id="orders"
+              title="Pedidos"
+              icon={<DescriptionIcon />}
+              href="/orders"
+              selected={!!matchPath('/orders/*', pathname) || pathname === '/'}
             />
             <DashboardSidebarPageItem
               id="products"
               title="Productos"
               icon={<LayersIcon />}
               href="/products"
-              selected={!!matchPath('/products/*', pathname) || pathname === '/'}
+              selected={!!matchPath('/products/*', pathname)}
+            />
+            <DashboardSidebarPageItem
+              id="usuarios"
+              title="Usuarios"
+              icon={<PersonIcon />}
+              href="/users"
+              selected={!!matchPath('/users/*', pathname)}
             />
             <DashboardSidebarDividerItem />
-            <DashboardSidebarHeaderItem>Example items</DashboardSidebarHeaderItem>
+            <DashboardSidebarHeaderItem>Contenido</DashboardSidebarHeaderItem>
             <DashboardSidebarPageItem
-              id="reports"
-              title="Productos"
+              id="videos"
+              title="Videos"
+              icon={<PlayCircleOutlineIcon />}
+              href="/videos"
+              selected={!!matchPath('/videos/*', pathname)}
+            />
+            <DashboardSidebarPageItem
+              id="catalog-attrs"
+              title="Atributos"
               icon={<BarChartIcon />}
-              href="/products"
-              selected={!!matchPath('/reports', pathname)}
-              defaultExpanded={!!matchPath('/reports', pathname)}
-              expanded={expandedItemIds.includes('reports')}
+              href="/tags"
+              selected={['/tags', '/variants'].some(p => matchPath(`${p}*`, pathname))}
+              defaultExpanded={['/tags', '/variants'].some(p => matchPath(`${p}*`, pathname))}
+              expanded={expandedItemIds.includes('catalog-attrs')}
               nestedNavigation={
                 <List
                   dense
@@ -168,25 +183,18 @@ export default function DashboardSidebar({
                   }}
                 >
                   <DashboardSidebarPageItem
-                    id="sales"
-                    title="Colores"
-                    icon={<DescriptionIcon />}
-                    href="/colors"
-                    selected={!!matchPath('/reports/sales', pathname)}
-                  />
-                  <DashboardSidebarPageItem
-                    id="traffic"
-                    title="Tallas"
-                    icon={<DescriptionIcon />}
-                    href="/sizes"
-                    selected={!!matchPath('/reports/traffic', pathname)}
-                  />
-                  <DashboardSidebarPageItem
-                    id="traffic"
-                    title="Categorias"
+                    id="tags"
+                    title="Categorias (Tags)"
                     icon={<DescriptionIcon />}
                     href="/tags"
-                    selected={!!matchPath('/reports/traffic', pathname)}
+                    selected={!!matchPath('/tags/*', pathname)}
+                  />
+                  <DashboardSidebarPageItem
+                    id="variants"
+                    title="Tipos de Variantes"
+                    icon={<DescriptionIcon />}
+                    href="/variants"
+                    selected={!!matchPath('/variants/*', pathname)}
                   />
                 </List>
               }

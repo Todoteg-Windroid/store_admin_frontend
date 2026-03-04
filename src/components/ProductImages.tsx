@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { extractErrorMessage } from '../utils/errorUtils';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -115,7 +116,7 @@ export default function ProductImages() {
       await loadData();
     } catch (error) {
       notifications.show(
-        `Error al subir imagen: ${(error as Error).message}`,
+        extractErrorMessage(error),
         {
           severity: 'error',
           autoHideDuration: 3000,
@@ -148,7 +149,7 @@ export default function ProductImages() {
         await loadData();
       } catch (error) {
         notifications.show(
-          `Error al eliminar imagen: ${(error as Error).message}`,
+          extractErrorMessage(error),
           {
             severity: 'error',
             autoHideDuration: 3000,

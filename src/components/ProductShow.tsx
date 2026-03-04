@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { extractErrorMessage } from '../utils/errorUtils';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -89,7 +90,7 @@ export default function ProductShow() {
         });
       } catch (deleteError) {
         notifications.show(
-          `Error al eliminar producto: ${(deleteError as Error).message}`,
+          extractErrorMessage(deleteError),
           {
             severity: 'error',
             autoHideDuration: 3000,
@@ -181,11 +182,31 @@ export default function ProductShow() {
           <Grid size={12}>
             <Paper sx={{ px: 2, py: 1 }}>
               <Typography variant="overline">Descripción</Typography>
-              <Typography variant="body1" sx={{ mb: 1 }}>
-                {product.description}
-              </Typography>
+              <Box 
+                className="quill-content"
+                dangerouslySetInnerHTML={{ __html: product.description || '' }}
+                sx={{ mb: 1, '& img': { maxWidth: '100%', height: 'auto' } }}
+              />
             </Paper>
           </Grid>
+
+          {product.attributes && Object.keys(product.attributes).length > 0 && (
+            <Grid size={12}>
+              <Paper sx={{ px: 2, py: 1 }}>
+                <Typography variant="overline">Ficha Técnica</Typography>
+                <Grid container spacing={1} sx={{ mt: 1 }}>
+                  {Object.entries(product.attributes).map(([key, value]) => (
+                    <Grid size={{ xs: 12, sm: 6 }} key={key}>
+                      <Box sx={{ display: 'flex', borderBottom: '1px solid #eee', py: 0.5 }}>
+                        <Typography variant="subtitle2" sx={{ width: '40%', fontWeight: 'bold' }}>{key}</Typography>
+                        <Typography variant="body2" sx={{ width: '60%' }}>{String(value)}</Typography>
+                      </Box>
+                    </Grid>
+                  ))}
+                </Grid>
+              </Paper>
+            </Grid>
+          )}
 
           <Grid size={{ xs: 12, sm: 6 }}>
             <Paper sx={{ px: 2, py: 1 }}>
@@ -212,34 +233,30 @@ export default function ProductShow() {
             </Typography>
           </Grid>
 
-          <Grid size={{ xs: 12, sm: 4 }}>
+          <Grid size={{ xs: 12, sm: 8 }}>
             <Paper sx={{ px: 2, py: 1 }}>
-              <Typography variant="overline">Tallas</Typography>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 1 }}>
-                {product.sizes.length === 0 ? (
+              <Typography variant="overline">Variantes</Typography>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 1 }}>
+                {!product.variants || product.variants.length === 0 ? (
                   <Typography variant="body2" color="text.secondary">
-                    Sin tallas
+                    Sin variantes
                   </Typography>
                 ) : (
-                  product.sizes.map((size) => (
-                    <Chip key={size.id} label={size.name} size="small" />
-                  ))
-                )}
-              </Box>
-            </Paper>
-          </Grid>
-
-          <Grid size={{ xs: 12, sm: 4 }}>
-            <Paper sx={{ px: 2, py: 1 }}>
-              <Typography variant="overline">Colores</Typography>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 1 }}>
-                {product.colors.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary">
-                    Sin colores
-                  </Typography>
-                ) : (
-                  product.colors.map((color) => (
-                    <Chip key={color.id} label={color.name} size="small" color="primary" variant="outlined" />
+                  product.variants.map((v: any) => (
+                    <Box key={v.id} sx={{ p: 1, border: '1px solid #eee', borderRadius: 1 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 'bold' }}>SKU: {v.sku} - Stock: {v.stock}</Typography>
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
+                        {v.options?.map((opt: any) => (
+                          <Chip 
+                            key={opt.id} 
+                            label={opt.value} 
+                            size="small" 
+                            variant="outlined" 
+                            icon={opt.metaValue ? <Box sx={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: opt.metaValue, ml: 1, border: '1px solid #ddd' }} /> : undefined}
+                          />
+                        ))}
+                      </Box>
+                    </Box>
                   ))
                 )}
               </Box>
@@ -255,7 +272,7 @@ export default function ProductShow() {
                     Sin categorías
                   </Typography>
                 ) : (
-                  product.tags.map((tag) => (
+                  product.tags.map((tag: any) => (
                     <Chip key={tag.id} label={tag.name} size="small" color="secondary" variant="outlined" />
                   ))
                 )}
@@ -290,7 +307,7 @@ export default function ProductShow() {
               ) : (
                 <>
                   <ImageList cols={4} gap={8}>
-                    {product.images.map((image, index) => (
+                    {product.images.map((image: any, index: number) => (
                       <ImageListItem key={image.id || index}>
                         <img
                           src={image.url}

@@ -5,6 +5,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { useNavigate, useParams } from 'react-router';
 import { useDispatch, useSelector } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
+import { extractErrorMessage } from '../utils/errorUtils';
 import { AccionesProduct } from '../store/actions/product';
 import {
   productoActualSelector,
@@ -44,25 +45,21 @@ const validateProduct = (values: Partial<UpdateProductRequest>) => {
     errors.price = 'El precio debe ser mayor a 0';
   }
 
-  if (values.stock !== undefined && values.stock < 0) {
-    errors.stock = 'El stock no puede ser negativo';
-  }
-
   return { errors, isValid: Object.keys(errors).length === 0 };
 };
 
 function ProductEditForm({
   initialValues,
   onSubmit,
-  sizes,
-  colors,
+  variantTypes,
   tags,
+  productImages,
 }: {
   initialValues: Partial<ProductFormState['values']>;
   onSubmit: (formValues: Partial<ProductFormState['values']>) => Promise<void>;
-  sizes: any[];
-  colors: any[];
+  variantTypes: any[];
   tags: any[];
+  productImages: any[];
 }) {
   const { productId } = useParams();
   const navigate = useNavigate();
@@ -76,7 +73,6 @@ function ProductEditForm({
   const handleFormFieldChange = React.useCallback(
     (name: keyof ProductFormState['values'], value: FormFieldValue) => {
       setFormState((prevState) => {
-        // Si el campo es 'title', también actualizar el slug automáticamente
         let newValues: Partial<ProductFormState['values']>;
         if (name === 'title' && value) {
           newValues = { 
@@ -88,7 +84,6 @@ function ProductEditForm({
           newValues = { ...prevState.values, [name]: value };
         }
 
-        // Validar los nuevos valores
         const { errors } = validateProduct(newValues as UpdateProductRequest);
         const newErrors = {
           ...prevState.errors,
@@ -103,13 +98,6 @@ function ProductEditForm({
     },
     [],
   );
-
-  const handleFormReset = React.useCallback(() => {
-    setFormState({
-      values: initialValues,
-      errors: {},
-    });
-  }, [initialValues]);
 
   const handleFormSubmit = React.useCallback(async () => {
     const { errors, isValid } = validateProduct(formState.values as UpdateProductRequest);
@@ -137,7 +125,7 @@ function ProductEditForm({
       navigate('/products');
     } catch (editError) {
       notifications.show(
-        `Error al actualizar producto: ${(editError as Error).message}`,
+        extractErrorMessage(editError),
         {
           severity: 'error',
           autoHideDuration: 3000,
@@ -151,12 +139,11 @@ function ProductEditForm({
       formState={formState}
       onFieldChange={handleFormFieldChange}
       onSubmit={handleFormSubmit}
-      onReset={handleFormReset}
       submitButtonLabel="Guardar"
       backButtonPath={`/products/${productId}`}
-      sizes={sizes}
-      colors={colors}
+      variantTypes={variantTypes}
       tags={tags}
+      productImages={productImages}
     />
   );
 }
@@ -170,18 +157,15 @@ export default function ProductEdit() {
   const error = useSelector(errorObtenerProductoSelector);
 
   // Cargar datos necesarios para el formulario
-  const [sizes, setSizes] = React.useState([]);
-  const [colors, setColors] = React.useState([]);
+  const [variantTypes, setVariantTypes] = React.useState([]);
   const [tags, setTags] = React.useState([]);
 
   React.useEffect(() => {
-    // TODO: Cargar sizes, colors y tags desde el backend
+    // Cargar variantTypes y tags desde el backend
     const loadFormData = async () => {
       try {
-        const sizesData = await httpClient.get('/admin/sizes');
-        setSizes(sizesData.data);
-        const colorsData = await httpClient.get('/admin/colors');
-        setColors(colorsData.data);
+        const variantsData = await httpClient.get('/admin/variants/types');
+        setVariantTypes(variantsData.data);
         const tagsData = await httpClient.get('/admin/tags');
         setTags(tagsData.data);
       } catch (error) {
@@ -252,28 +236,33 @@ export default function ProductEdit() {
     }
 
     // Convertir el producto a formato del formulario
-    const initialValues: Partial<ProductFormState['values']> = {
+    const INITIAL_FORM_VALUES: Partial<ProductFormState['values']> = {
       title: product.title,
-      price: parseFloat(product.price),
+      price: Number(product.price),
       description: product.description,
       slug: product.slug,
-      stock: product.stock,
       status: product.status,
-      sizeIds: product.sizes.map(s => s.id),
-      colorIds: product.colors.map(c => c.id),
-      tagIds: product.tags.map(t => t.id),
+      tagIds: product.tags.map((t: any) => t.id),
+      attributes: product.attributes || {},
+      variants: product.variants ? product.variants.map((v: any) => ({
+        id: v.id,
+        optionIds: v.options ? v.options.map((o: any) => o.id) : [],
+        stock: v.stock,
+        sku: v.sku,
+        imageUrl: v.imageUrl
+      })) : [],
     };
 
     return (
       <ProductEditForm
-        initialValues={initialValues}
+        initialValues={INITIAL_FORM_VALUES}
         onSubmit={handleSubmit}
-        sizes={sizes}
-        colors={colors}
+        variantTypes={variantTypes}
         tags={tags}
+        productImages={product.images || []}
       />
     );
-  }, [isLoading, error, product, handleSubmit, sizes, colors, tags]);
+  }, [isLoading, error, product, handleSubmit, variantTypes, tags]);
 
   return (
     <PageContainer
