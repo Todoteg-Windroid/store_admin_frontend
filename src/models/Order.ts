@@ -8,8 +8,7 @@ export interface CustomerBasicDTO {
 export interface OrderItemDTO {
     id: number;
     quantity: number;
-    size: string;
-    color: string;
+    variantDetails: string;
     price: number;
     product: {
         id: number;

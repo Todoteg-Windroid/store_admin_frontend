@@ -11,6 +11,7 @@ import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Paper from '@mui/material/Paper';
@@ -22,6 +23,8 @@ import { useNavigate } from 'react-router';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import Autocomplete from '@mui/material/Autocomplete';
+import Chip from '@mui/material/Chip';
+import Tooltip from '@mui/material/Tooltip';
 import type { CreateProductRequest, UpdateProductRequest, TagDTO, ProductVariantRequestDTO, ImageDTO } from '../models/Product';
 import type { VariantTypeDTO as StoreVariantTypeDTO, VariantOptionDTO } from '../models/Variant';
 
@@ -46,45 +49,73 @@ export interface ProductFormProps {
   productImages?: ImageDTO[];
 }
 
-// Sub-componente para gestionar Variantes (cada variante = 1 tipo + 1 opción + stock + imagen independiente)
+// Sub-componente para gestionar Variantes como combinaciones (cada variante = 1 opción por cada tipo + stock + imagen)
 const VariantBuilder = React.memo(({ initialVariants, variantTypes, productImages = [], onChange }: { initialVariants: ProductVariantRequestDTO[], variantTypes: StoreVariantTypeDTO[], productImages?: ImageDTO[], onChange: (v: ProductVariantRequestDTO[]) => void }) => {
   const [variants, setVariants] = React.useState<ProductVariantRequestDTO[]>(initialVariants || []);
 
-  // Estado separado para rastrear el typeId seleccionado por cada variante (índice → typeId)
-  const deriveTypeSelections = React.useCallback((vars: ProductVariantRequestDTO[], types: StoreVariantTypeDTO[]) => {
-    return vars.map(v => {
-      const optId = v.optionIds?.[0];
-      if (!optId) return null;
-      const type = types.find(vt => vt.options.some(o => o.id === optId));
-      return type ? type.id : null;
-    });
-  }, []);
-
-  const [typeSelections, setTypeSelections] = React.useState<(number | null)[]>(() =>
-    deriveTypeSelections(initialVariants || [], variantTypes)
-  );
-
-  // Re-derive typeSelections when variantTypes loads asynchronously (fixes edit form race condition)
-  React.useEffect(() => {
-    if (variantTypes.length === 0) return;
-    setTypeSelections(prev => {
-      const hasUnresolved = prev.some((sel, idx) => sel === null && variants[idx]?.optionIds?.[0]);
-      if (!hasUnresolved) return prev;
-      return prev.map((sel, idx) => {
-        if (sel !== null) return sel;
-        const optId = variants[idx]?.optionIds?.[0];
-        if (!optId) return null;
-        const type = variantTypes.find(vt => vt.options.some(o => o.id === optId));
-        return type ? type.id : null;
+  // Derive which variant types are used in this product (selected via checkboxes)
+  const [selectedTypeIds, setSelectedTypeIds] = React.useState<number[]>(() => {
+    if (!initialVariants?.length || !variantTypes.length) return [];
+    const ids = new Set<number>();
+    initialVariants.forEach(v => {
+      v.optionIds?.forEach(optId => {
+        const vt = variantTypes.find(t => t.options.some(o => o.id === optId));
+        if (vt) ids.add(vt.id);
       });
     });
+    return Array.from(ids);
+  });
+
+  // Re-derive selectedTypeIds when variantTypes loads asynchronously
+  React.useEffect(() => {
+    if (variantTypes.length === 0 || selectedTypeIds.length > 0) return;
+    const ids = new Set<number>();
+    variants.forEach(v => {
+      v.optionIds?.forEach(optId => {
+        const vt = variantTypes.find(t => t.options.some(o => o.id === optId));
+        if (vt) ids.add(vt.id);
+      });
+    });
+    if (ids.size > 0) setSelectedTypeIds(Array.from(ids));
   }, [variantTypes]);
 
-  const handleAdd = () => {
-    const newVariant: ProductVariantRequestDTO = { stock: 0, sku: `SKU-${Date.now()}`, optionIds: [] };
-    const next = [...variants, newVariant];
+  const activeTypes = React.useMemo(
+    () => variantTypes.filter(vt => selectedTypeIds.includes(vt.id)),
+    [variantTypes, selectedTypeIds]
+  );
+
+  // Helper: get the option selected in a variant for a given type
+  const getOptionForType = (variant: ProductVariantRequestDTO, type: StoreVariantTypeDTO): VariantOptionDTO | null => {
+    if (!variant.optionIds) return null;
+    return type.options.find(o => variant.optionIds!.includes(o.id)) || null;
+  };
+
+  const handleToggleType = (typeId: number, checked: boolean) => {
+    const next = checked ? [...selectedTypeIds, typeId] : selectedTypeIds.filter(id => id !== typeId);
+    setSelectedTypeIds(next);
+    // Clean optionIds from removed types
+    if (!checked) {
+      const removedType = variantTypes.find(vt => vt.id === typeId);
+      if (removedType) {
+        const removedOptionIds = new Set(removedType.options.map(o => o.id));
+        const updatedVariants = variants.map(v => ({
+          ...v,
+          optionIds: (v.optionIds || []).filter(id => !removedOptionIds.has(id))
+        }));
+        setVariants(updatedVariants);
+        onChange(updatedVariants);
+      }
+    }
+  };
+
+  const handleOptionChange = (idx: number, type: StoreVariantTypeDTO, optionId: number | undefined) => {
+    const next = [...variants];
+    const currentOptionIds = next[idx].optionIds || [];
+    // Remove any existing option from this type, add the new one
+    const typeOptionIds = new Set(type.options.map(o => o.id));
+    const filtered = currentOptionIds.filter(id => !typeOptionIds.has(id));
+    next[idx] = { ...next[idx], optionIds: optionId ? [...filtered, optionId] : filtered };
     setVariants(next);
-    setTypeSelections(prev => [...prev, null]);
     onChange(next);
   };
 
@@ -95,17 +126,9 @@ const VariantBuilder = React.memo(({ initialVariants, variantTypes, productImage
     onChange(next);
   };
 
-  const handleTypeChange = (idx: number, typeId: number | null) => {
-    const next = [...variants];
-    next[idx] = { ...next[idx], optionIds: [] };
-    setVariants(next);
-    setTypeSelections(prev => { const n = [...prev]; n[idx] = typeId; return n; });
-    onChange(next);
-  };
-
-  const handleOptionChange = (idx: number, optionId: number | undefined) => {
-    const next = [...variants];
-    next[idx] = { ...next[idx], optionIds: optionId ? [optionId] : [] };
+  const handleAdd = () => {
+    const newVariant: ProductVariantRequestDTO = { stock: 0, sku: `SKU-${Date.now()}`, optionIds: [] };
+    const next = [...variants, newVariant];
     setVariants(next);
     onChange(next);
   };
@@ -113,70 +136,136 @@ const VariantBuilder = React.memo(({ initialVariants, variantTypes, productImage
   const handleRemove = (idx: number) => {
     const next = variants.filter((_, i) => i !== idx);
     setVariants(next);
-    setTypeSelections(prev => prev.filter((_, i) => i !== idx));
     onChange(next);
+  };
+
+  // Generate cartesian product of all active types' options
+  const handleGenerateCombinations = () => {
+    if (activeTypes.length === 0) return;
+    const optionArrays = activeTypes.map(t => t.options);
+    const cartesian = (arrays: VariantOptionDTO[][]): VariantOptionDTO[][] => {
+      if (arrays.length === 0) return [[]];
+      const [first, ...rest] = arrays;
+      const restCombos = cartesian(rest);
+      return first.flatMap(opt => restCombos.map(combo => [opt, ...combo]));
+    };
+    const combos = cartesian(optionArrays);
+
+    // Keep existing variants that match a combo, create new ones for missing
+    const newVariants: ProductVariantRequestDTO[] = combos.map(combo => {
+      const comboIds = combo.map(o => o.id).sort((a, b) => a - b);
+      const existing = variants.find(v => {
+        const vIds = [...(v.optionIds || [])].sort((a, b) => a - b);
+        return vIds.length === comboIds.length && vIds.every((id, i) => id === comboIds[i]);
+      });
+      if (existing) return existing;
+      const label = combo.map(o => o.value).join('-');
+      return { stock: 0, sku: `SKU-${label}-${Date.now()}`, optionIds: comboIds };
+    });
+
+    setVariants(newVariants);
+    onChange(newVariants);
+  };
+
+  // Summary chip for a variant row
+  const getVariantLabel = (v: ProductVariantRequestDTO): string => {
+    if (!v.optionIds?.length) return 'Sin opciones';
+    return v.optionIds.map(id => {
+      for (const vt of variantTypes) {
+        const opt = vt.options.find(o => o.id === id);
+        if (opt) return opt.value;
+      }
+      return `#${id}`;
+    }).join(' / ');
   };
 
   return (
     <Paper variant="outlined" sx={{ p: 2, width: '100%', overflowX: 'auto' }}>
-      <Typography variant="subtitle2" gutterBottom>Cada variante tiene su propio tipo, opción, stock e imagen:</Typography>
+      {/* Type selector */}
+      <Typography variant="subtitle2" gutterBottom>Tipos de variante del producto:</Typography>
+      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
+        {variantTypes.map(vt => (
+          <Chip
+            key={vt.id}
+            label={vt.name}
+            color={selectedTypeIds.includes(vt.id) ? 'primary' : 'default'}
+            variant={selectedTypeIds.includes(vt.id) ? 'filled' : 'outlined'}
+            onClick={() => handleToggleType(vt.id, !selectedTypeIds.includes(vt.id))}
+            sx={{ cursor: 'pointer' }}
+          />
+        ))}
+      </Box>
 
-      <Stack spacing={2} sx={{ minWidth: 800 }}>
-        {variants.map((v, idx) => {
-          const selectedTypeId = typeSelections[idx] ?? null;
-          const selectedType = variantTypes.find(vt => vt.id === selectedTypeId) || null;
-          const selectedOption = selectedType?.options.find(o => o.id === v.optionIds?.[0]) || null;
-          const selectedImage = productImages.find(img => img.url === v.imageUrl) || null;
+      {activeTypes.length > 0 && (
+        <>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+            <Typography variant="subtitle2">
+              Cada variante = una combinación de {activeTypes.map(t => t.name).join(' × ')}:
+            </Typography>
+            <Tooltip title="Genera automáticamente todas las combinaciones posibles">
+              <Button size="small" variant="outlined" onClick={handleGenerateCombinations} startIcon={<AddIcon />}>
+                Generar Combinaciones
+              </Button>
+            </Tooltip>
+          </Box>
 
-          return (
-            <Box key={idx} sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', p: 2, border: '1px solid #eee', borderRadius: 1 }}>
-              <Autocomplete
-                size="small"
-                sx={{ minWidth: 160 }}
-                options={variantTypes}
-                getOptionLabel={(vt) => vt.name}
-                value={selectedType}
-                onChange={(_, newVal) => handleTypeChange(idx, newVal?.id ?? null)}
-                renderInput={(params) => <TextField {...params} label="Tipo de variante" />}
-                isOptionEqualToValue={(opt, val) => opt.id === val.id}
-              />
+          <Stack spacing={2} sx={{ minWidth: 600 }}>
+            {variants.map((v, idx) => {
+              const selectedImage = productImages.find(img => img.url === v.imageUrl) || null;
 
-              <Autocomplete
-                size="small"
-                sx={{ minWidth: 160 }}
-                options={selectedType?.options || []}
-                getOptionLabel={(o: VariantOptionDTO) => o.value}
-                value={selectedOption}
-                onChange={(_, newVal) => handleOptionChange(idx, newVal?.id)}
-                disabled={!selectedType}
-                renderInput={(params) => <TextField {...params} label="Opción" />}
-                isOptionEqualToValue={(opt, val) => opt.id === val.id}
-              />
+              return (
+                <Box key={idx} sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', p: 2, border: '1px solid #eee', borderRadius: 1 }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', minWidth: 20 }}>#{idx + 1}</Typography>
 
-              <TextField label="Stock" type="number" size="small" value={v.stock} onChange={(e) => handleChange(idx, 'stock', Number(e.target.value))} sx={{ width: 100 }} />
-              <TextField label="SKU" size="small" value={v.sku} onChange={(e) => handleChange(idx, 'sku', e.target.value)} sx={{ flex: 1, minWidth: 150 }} />
-              <Autocomplete
-                size="small"
-                sx={{ flex: 2, minWidth: 200 }}
-                options={productImages}
-                getOptionLabel={(img: ImageDTO) => img.url.split('/').pop() || img.url}
-                value={selectedImage}
-                onChange={(_, newVal) => handleChange(idx, 'imageUrl', newVal?.url)}
-                renderInput={(params) => <TextField {...params} label="Imagen (Opcional)" />}
-                renderOption={(props, img) => (
-                  <Box component="li" {...props} key={img.id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <img src={img.url} alt="thumbnail" style={{ width: 28, height: 28, objectFit: 'cover', borderRadius: 4 }} />
-                    <Typography variant="body2" noWrap>{img.url.split('/').pop()}</Typography>
-                  </Box>
-                )}
-                isOptionEqualToValue={(opt, val) => opt.id === val.id}
-              />
-              <IconButton color="error" onClick={() => handleRemove(idx)}><DeleteIcon /></IconButton>
-            </Box>
-          );
-        })}
-        <Button startIcon={<AddIcon />} variant="outlined" onClick={handleAdd} sx={{ alignSelf: 'flex-start' }}>Añadir Variante</Button>
-      </Stack>
+                  {activeTypes.map(type => {
+                    const selectedOpt = getOptionForType(v, type);
+                    return (
+                      <Autocomplete
+                        key={type.id}
+                        size="small"
+                        sx={{ minWidth: 140 }}
+                        options={type.options}
+                        getOptionLabel={(o: VariantOptionDTO) => o.value}
+                        value={selectedOpt}
+                        onChange={(_, newVal) => handleOptionChange(idx, type, newVal?.id)}
+                        renderInput={(params) => <TextField {...params} label={type.name} />}
+                        isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                      />
+                    );
+                  })}
+
+                  <TextField label="Stock" type="number" size="small" value={v.stock} onChange={(e) => handleChange(idx, 'stock', Number(e.target.value))} sx={{ width: 90 }} />
+                  <TextField label="SKU" size="small" value={v.sku} onChange={(e) => handleChange(idx, 'sku', e.target.value)} sx={{ flex: 1, minWidth: 120 }} />
+                  <Autocomplete
+                    size="small"
+                    sx={{ flex: 2, minWidth: 180 }}
+                    options={productImages}
+                    getOptionLabel={(img: ImageDTO) => img.url.split('/').pop() || img.url}
+                    value={selectedImage}
+                    onChange={(_, newVal) => handleChange(idx, 'imageUrl', newVal?.url)}
+                    renderInput={(params) => <TextField {...params} label="Imagen (Opcional)" />}
+                    renderOption={(props, img) => (
+                      <Box component="li" {...props} key={img.id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <img src={img.url} alt="thumbnail" style={{ width: 28, height: 28, objectFit: 'cover', borderRadius: 4 }} />
+                        <Typography variant="body2" noWrap>{img.url.split('/').pop()}</Typography>
+                      </Box>
+                    )}
+                    isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                  />
+                  <IconButton color="error" onClick={() => handleRemove(idx)}><DeleteIcon /></IconButton>
+                </Box>
+              );
+            })}
+            <Button startIcon={<AddIcon />} variant="outlined" onClick={handleAdd} sx={{ alignSelf: 'flex-start' }}>Añadir Variante</Button>
+          </Stack>
+        </>
+      )}
+
+      {activeTypes.length === 0 && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          Selecciona al menos un tipo de variante para empezar a crear combinaciones.
+        </Typography>
+      )}
     </Paper>
   );
 });
@@ -288,6 +377,17 @@ export default function ProductForm(props: ProductFormProps) {
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
+  // Toggle: does this product use explicit variants or just a stock field?
+  const hasRealVariants = ((formValues.variants as ProductVariantRequestDTO[]) || []).some(v => v.optionIds && v.optionIds.length > 0);
+  const [useVariants, setUseVariants] = React.useState(hasRealVariants);
+
+  const handleToggleVariants = React.useCallback((checked: boolean) => {
+    setUseVariants(checked);
+    if (!checked) {
+      onFieldChange('variants', []);
+    }
+  }, [onFieldChange]);
+
   const handleDescriptionChange = React.useCallback((content: string) => {
     onFieldChange('description', content);
   }, [onFieldChange]);
@@ -378,15 +478,36 @@ export default function ProductForm(props: ProductFormProps) {
             />
           </Grid>
           {/* Stock removed, managed by variants */}
-          <Grid size={12} sx={{ mt: 2 }}><Typography variant="h6" gutterBottom>Variantes (Stock, SKU, Imágenes)</Typography></Grid>
-          <Grid size={12}>
-            <VariantBuilder 
-              initialVariants={(formValues.variants as ProductVariantRequestDTO[]) || []}
-              variantTypes={variantTypes}
-              productImages={productImages}
-              onChange={(variants) => onFieldChange('variants', variants)}
-            />
+          <Grid size={12} sx={{ mt: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+              <Typography variant="h6">Stock e Inventario</Typography>
+              <FormControlLabel 
+                control={<Switch checked={useVariants} onChange={(e) => handleToggleVariants(e.target.checked)} />} 
+                label="Usar variantes (Color, Modelo, etc.)" 
+              />
+            </Box>
           </Grid>
+          {useVariants ? (
+            <Grid size={12}>
+              <VariantBuilder 
+                initialVariants={(formValues.variants as ProductVariantRequestDTO[]) || []}
+                variantTypes={variantTypes}
+                productImages={productImages}
+                onChange={(variants) => onFieldChange('variants', variants)}
+              />
+            </Grid>
+          ) : (
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <OptimizedTextField 
+                  label="Stock" 
+                  name="stock" 
+                  type="number"
+                  value={formValues.stock ?? 0} 
+                  onChange={handleNumberFieldChange} 
+                  slotProps={{htmlInput: { min: 0 }}}
+              />
+            </Grid>
+          )}
           <Grid size={12} sx={{ mt: 2 }}><Typography variant="h6" gutterBottom>Categorías</Typography></Grid>
           <Grid size={12}><Paper variant="outlined" sx={{ p: 2, display: 'flex', flexWrap: 'wrap', gap: 2 }}>
             {tags.map(t => <FormControlLabel key={t.id} control={<Checkbox checked={((formValues.tagIds as number[]) || []).includes(t.id)} onChange={e => handleMultiSelectChange('tagIds', t.id, e.target.checked)} />} label={t.name} />)}

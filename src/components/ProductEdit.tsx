@@ -242,6 +242,7 @@ export default function ProductEdit() {
       description: product.description,
       slug: product.slug,
       status: product.status,
+      stock: product.stock ?? 0,
       tagIds: product.tags.map((t: any) => t.id),
       attributes: product.attributes || {},
       variants: product.variants ? product.variants.map((v: any) => ({

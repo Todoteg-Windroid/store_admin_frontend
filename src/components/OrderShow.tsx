@@ -55,7 +55,7 @@ export default function OrderShow() {
                   ) : <Box sx={{ width: 60, height: 60, bgcolor: 'grey.200', borderRadius: 1 }} />}
                   <Box sx={{ flex: 1 }}>
                     <Typography variant="subtitle2">{item.product?.title || 'Producto'}</Typography>
-                    <Typography variant="body2" color="text.secondary">Talla: {item.size} | Color: {item.color}</Typography>
+                    <Typography variant="body2" color="text.secondary">{item.variantDetails}</Typography>
                   </Box>
                   <Box sx={{ textAlign: 'right' }}>
                     <Typography variant="body2">Cant: {item.quantity}</Typography>

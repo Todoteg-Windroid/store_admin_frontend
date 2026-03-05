@@ -90,6 +90,7 @@ export interface CreateProductRequest {
     description: string;
     slug: string;
     status: 'draft' | 'published';
+    stock?: number;
     tagIds: number[];
     attributes?: Record<string, string>;
     variants?: ProductVariantRequestDTO[];
@@ -101,6 +102,7 @@ export interface UpdateProductRequest {
     description?: string;
     slug?: string;
     status?: 'draft' | 'published';
+    stock?: number;
     tagIds?: number[];
     attributes?: Record<string, string>;
     variants?: ProductVariantRequestDTO[];
