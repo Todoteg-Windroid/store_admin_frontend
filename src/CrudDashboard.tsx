@@ -31,6 +31,7 @@ import OrderList from './components/OrderList';
 import OrderShow from './components/OrderShow';
 import UserList from './components/UserList';
 import UserShow from './components/UserShow';
+import ChatPage from './pages/ChatPage';
 
 
 
@@ -123,6 +124,10 @@ const router = createHashRouter([
       {
         path: '/users/:userId',
         element: <UserShow />,
+      },
+      {
+        path: '/chat',
+        element: <ChatPage />,
       },
 
       // Fallback route for the example routes in dashboard sidebar items

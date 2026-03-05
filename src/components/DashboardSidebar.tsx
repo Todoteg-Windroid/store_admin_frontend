@@ -11,6 +11,7 @@ import BarChartIcon from '@mui/icons-material/BarChart';
 import DescriptionIcon from '@mui/icons-material/Description';
 import LayersIcon from '@mui/icons-material/Layers';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
+import ChatIcon from '@mui/icons-material/Chat';
 import { matchPath, useLocation } from 'react-router';
 import DashboardSidebarContext from '../context/DashboardSidebarContext';
 import { DRAWER_WIDTH, MINI_DRAWER_WIDTH } from '../constants';
@@ -157,6 +158,13 @@ export default function DashboardSidebar({
             />
             <DashboardSidebarDividerItem />
             <DashboardSidebarHeaderItem>Contenido</DashboardSidebarHeaderItem>
+            <DashboardSidebarPageItem
+              id="chat"
+              title="Chat"
+              icon={<ChatIcon />}
+              href="/chat"
+              selected={!!matchPath('/chat/*', pathname)}
+            />
             <DashboardSidebarPageItem
               id="videos"
               title="Videos"
