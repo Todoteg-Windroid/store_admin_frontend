@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Box from '@mui/material/Box';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
@@ -15,156 +15,25 @@ import CircularProgress from '@mui/material/CircularProgress';
 import SendIcon from '@mui/icons-material/Send';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
-import { getToken, isTokenExpired } from '../utils/tokenManagement';
-
-const CHAT_WS_URL = import.meta.env.VITE_CHAT_WS_URL || 'ws://localhost:8081/chat-socket';
-
-interface ChatUser {
-    name?: string;
-    email?: string;
-    status?: boolean;
-    storeUserId?: number;
-}
-
-interface ChatMessage {
-    id?: string;
-    type: string;
-    sender: string;
-    recipient: string;
-    content: string;
-    date?: string;
-    isRead?: boolean;
-    productName?: string;
-    productImage?: string;
-    productPrice?: number;
-    productSlug?: string;
-    variantDetails?: string;
-}
+import { useAdminChat } from '../context/AdminChatContext';
 
 export default function ChatPage() {
-    const [connected, setConnected] = useState(false);
-    const [contacts, setContacts] = useState<ChatUser[]>([]);
-    const [currentChat, setCurrentChat] = useState<string | null>(null);
-    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const {
+        connected, contacts, currentChat, messages,
+        joinChat, leaveChat, sendMessage, getMyEmail,
+    } = useAdminChat();
+
     const [input, setInput] = useState('');
-
-    const wsRef = useRef<WebSocket | null>(null);
-    const currentChatRef = useRef<string | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => { currentChatRef.current = currentChat; }, [currentChat]);
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
-    const handleWsMessage = useCallback((event: MessageEvent) => {
-        try {
-            const data = JSON.parse(event.data);
-
-            if (data.type && ['CHAT', 'JOIN_CHAT', 'LEAVE_CHAT'].includes(data.type)) {
-                if (data.type === 'CHAT') {
-                    setMessages(prev => {
-                        const exists = prev.some(m => m.id && m.id === data.id);
-                        if (exists) return prev.map(m => m.id === data.id ? data : m);
-                        return [...prev, data];
-                    });
-                }
-            } else if (data.name !== undefined || data.email !== undefined) {
-                setContacts(prev => {
-                    const idx = prev.findIndex(c => c.email === data.email);
-                    if (idx >= 0) {
-                        const updated = [...prev];
-                        updated[idx] = data;
-                        return updated;
-                    }
-                    return [...prev, data];
-                });
-            }
-        } catch (e) {
-            console.warn('Chat: failed to parse message', e);
-        }
-    }, []);
-
-    const connect = useCallback(() => {
-        if (wsRef.current?.readyState === WebSocket.OPEN) return;
-
-        const token = getToken();
-        if (!token || isTokenExpired(token)) return;
-
-        const ws = new WebSocket(`${CHAT_WS_URL}?token=${token}`);
-        wsRef.current = ws;
-
-        ws.onopen = () => {
-            setConnected(true);
-            ws.send(JSON.stringify({ type: 'JOIN', username: 'Admin' }));
-        };
-
-        ws.onmessage = handleWsMessage;
-        ws.onerror = () => ws.close();
-        ws.onclose = () => {
-            setConnected(false);
-            wsRef.current = null;
-        };
-    }, [handleWsMessage]);
-
-    useEffect(() => {
-        connect();
-        return () => {
-            if (wsRef.current) {
-                wsRef.current.onclose = null;
-                wsRef.current.close();
-            }
-        };
-    }, [connect]);
-
-    const joinChat = (recipientEmail: string) => {
-        const ws = wsRef.current;
-        if (!ws || ws.readyState !== WebSocket.OPEN) return;
-
-        // Leave current chat if any
-        if (currentChatRef.current) {
-            ws.send(JSON.stringify({
-                type: 'LEAVE_CHAT',
-                sender: '',
-                recipient: currentChatRef.current,
-            }));
-        }
-
-        setCurrentChat(recipientEmail);
-        setMessages([]);
-
-        ws.send(JSON.stringify({
-            type: 'JOIN_CHAT',
-            sender: '',
-            recipient: recipientEmail,
-        }));
-    };
-
-    const leaveChat = () => {
-        const ws = wsRef.current;
-        if (currentChatRef.current && ws?.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({
-                type: 'LEAVE_CHAT',
-                sender: '',
-                recipient: currentChatRef.current,
-            }));
-        }
-        setCurrentChat(null);
-        setMessages([]);
-    };
-
-    const sendMessage = (e: React.FormEvent) => {
+    const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
-        const ws = wsRef.current;
-        if (!ws || !currentChatRef.current || ws.readyState !== WebSocket.OPEN || !input.trim()) return;
-
-        ws.send(JSON.stringify({
-            type: 'CHAT',
-            sender: '',
-            recipient: currentChatRef.current,
-            content: input.trim(),
-        }));
+        if (!input.trim()) return;
+        sendMessage(input.trim());
         setInput('');
     };
 
@@ -364,7 +233,7 @@ export default function ChatPage() {
                         {/* Input */}
                         <Box
                             component="form"
-                            onSubmit={sendMessage}
+                            onSubmit={handleSend}
                             sx={{
                                 p: 1.5, borderTop: '1px solid', borderColor: 'divider',
                                 display: 'flex', gap: 1, alignItems: 'center',

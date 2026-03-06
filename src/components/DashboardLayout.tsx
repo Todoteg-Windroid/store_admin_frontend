@@ -7,6 +7,7 @@ import { Outlet } from 'react-router';
 import DashboardHeader from './DashboardHeader';
 import DashboardSidebar from './DashboardSidebar';
 import SitemarkIcon from './SitemarkIcon';
+import { AdminChatProvider } from '../context/AdminChatContext';
 
 export default function DashboardLayout() {
   const theme = useTheme();
@@ -47,6 +48,7 @@ export default function DashboardLayout() {
   const layoutRef = React.useRef<HTMLDivElement>(null);
 
   return (
+    <AdminChatProvider>
     <Box
       ref={layoutRef}
       sx={{
@@ -90,5 +92,6 @@ export default function DashboardLayout() {
         </Box>
       </Box>
     </Box>
+    </AdminChatProvider>
   );
 }

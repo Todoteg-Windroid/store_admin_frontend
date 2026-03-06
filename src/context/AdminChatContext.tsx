@@ -1,0 +1,199 @@
+import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
+import { jwtDecode } from 'jwt-decode';
+import { getToken, isTokenExpired } from '../utils/tokenManagement';
+
+const CHAT_WS_URL = import.meta.env.VITE_CHAT_WS_URL || 'ws://localhost:8081/chat-socket';
+
+interface ChatUser {
+    name?: string;
+    email?: string;
+    status?: boolean;
+    storeUserId?: number;
+}
+
+interface ChatMessage {
+    id?: string;
+    type: string;
+    sender: string;
+    recipient: string;
+    content: string;
+    date?: string;
+    isRead?: boolean;
+    productName?: string;
+    productImage?: string;
+    productPrice?: number;
+    productSlug?: string;
+    variantDetails?: string;
+}
+
+interface AdminChatContextType {
+    connected: boolean;
+    contacts: ChatUser[];
+    currentChat: string | null;
+    messages: ChatMessage[];
+    joinChat: (recipientEmail: string) => void;
+    leaveChat: () => void;
+    sendMessage: (content: string) => void;
+    getMyEmail: () => string | null;
+}
+
+const AdminChatContext = createContext<AdminChatContextType | null>(null);
+
+const getEmailFromToken = (): string | null => {
+    const token = getToken();
+    if (!token) return null;
+    try { return (jwtDecode(token) as any).sub || null; } catch { return null; }
+};
+
+export function AdminChatProvider({ children }: { children: React.ReactNode }) {
+    const [connected, setConnected] = useState(false);
+    const [contacts, setContacts] = useState<ChatUser[]>([]);
+    const [currentChat, setCurrentChat] = useState<string | null>(null);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+    const wsRef = useRef<WebSocket | null>(null);
+    const joinedRef = useRef(false);
+    const currentChatRef = useRef<string | null>(null);
+    const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => { currentChatRef.current = currentChat; }, [currentChat]);
+
+    const connectWs = useCallback(() => {
+        if (wsRef.current?.readyState === WebSocket.OPEN ||
+            wsRef.current?.readyState === WebSocket.CONNECTING) return;
+
+        const token = getToken();
+        if (!token || isTokenExpired(token)) return;
+
+        const ws = new WebSocket(`${CHAT_WS_URL}?token=${token}`);
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+            setConnected(true);
+            ws.send(JSON.stringify({ type: 'JOIN', username: 'Admin' }));
+            joinedRef.current = true;
+        };
+
+        ws.onmessage = (event: MessageEvent) => {
+            try {
+                const data = JSON.parse(event.data);
+
+                if (data.type && ['CHAT', 'JOIN_CHAT', 'LEAVE_CHAT'].includes(data.type)) {
+                    if (data.type === 'CHAT') {
+                        setMessages(prev => {
+                            const exists = prev.some(m => m.id && m.id === data.id);
+                            if (exists) return prev.map(m => m.id === data.id ? data : m);
+                            return [...prev, data];
+                        });
+                    }
+                } else if (data.name !== undefined || data.email !== undefined) {
+                    setContacts(prev => {
+                        const idx = prev.findIndex(c => c.email === data.email);
+                        if (idx >= 0) {
+                            const updated = [...prev];
+                            updated[idx] = data;
+                            return updated;
+                        }
+                        return [...prev, data];
+                    });
+                }
+            } catch (e) {
+                console.warn('Chat: failed to parse message', e);
+            }
+        };
+
+        ws.onerror = () => ws.close();
+        ws.onclose = () => {
+            setConnected(false);
+            wsRef.current = null;
+            joinedRef.current = false;
+            if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+            reconnectTimer.current = setTimeout(() => {
+                const t = getToken();
+                if (t && !isTokenExpired(t)) connectWs();
+            }, 3000);
+        };
+    }, []);
+
+    // Connect on mount (DashboardLayout = authenticated)
+    useEffect(() => {
+        connectWs();
+        return () => {
+            if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+            reconnectTimer.current = null;
+            const ws = wsRef.current;
+            if (ws) {
+                ws.onclose = null;
+                if (joinedRef.current) {
+                    try { ws.send(JSON.stringify({ type: 'LEAVE', sender: getEmailFromToken() })); } catch {}
+                }
+                ws.close();
+                wsRef.current = null;
+            }
+            setConnected(false);
+            joinedRef.current = false;
+        };
+    }, [connectWs]);
+
+    const joinChat = useCallback((recipientEmail: string) => {
+        const ws = wsRef.current;
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+        if (currentChatRef.current) {
+            ws.send(JSON.stringify({
+                type: 'LEAVE_CHAT',
+                sender: '',
+                recipient: currentChatRef.current,
+            }));
+        }
+
+        setCurrentChat(recipientEmail);
+        setMessages([]);
+
+        ws.send(JSON.stringify({
+            type: 'JOIN_CHAT',
+            sender: '',
+            recipient: recipientEmail,
+        }));
+    }, []);
+
+    const leaveChat = useCallback(() => {
+        const ws = wsRef.current;
+        if (currentChatRef.current && ws?.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+                type: 'LEAVE_CHAT',
+                sender: '',
+                recipient: currentChatRef.current,
+            }));
+        }
+        setCurrentChat(null);
+        setMessages([]);
+    }, []);
+
+    const sendMessage = useCallback((content: string) => {
+        const ws = wsRef.current;
+        if (!ws || !currentChatRef.current || ws.readyState !== WebSocket.OPEN || !content.trim()) return;
+
+        ws.send(JSON.stringify({
+            type: 'CHAT',
+            sender: '',
+            recipient: currentChatRef.current,
+            content: content.trim(),
+        }));
+    }, []);
+
+    return (
+        <AdminChatContext.Provider value={{
+            connected, contacts, currentChat, messages,
+            joinChat, leaveChat, sendMessage, getMyEmail: getEmailFromToken,
+        }}>
+            {children}
+        </AdminChatContext.Provider>
+    );
+}
+
+export function useAdminChat() {
+    const ctx = useContext(AdminChatContext);
+    if (!ctx) throw new Error('useAdminChat must be used within AdminChatProvider');
+    return ctx;
+}
