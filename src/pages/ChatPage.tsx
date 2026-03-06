@@ -34,6 +34,11 @@ interface ChatMessage {
     content: string;
     date?: string;
     isRead?: boolean;
+    productName?: string;
+    productImage?: string;
+    productPrice?: number;
+    productSlug?: string;
+    variantDetails?: string;
 }
 
 export default function ChatPage() {
@@ -163,7 +168,11 @@ export default function ChatPage() {
         setInput('');
     };
 
-    const onlineContacts = contacts.filter(c => c.status);
+    const sortedContacts = [...contacts].sort((a, b) => {
+        if (a.status === b.status) return (a.name || a.email || '').localeCompare(b.name || b.email || '');
+        return a.status ? -1 : 1;
+    });
+    const onlineCount = contacts.filter(c => c.status).length;
     const selectedContact = contacts.find(c => c.email === currentChat);
 
     return (
@@ -183,7 +192,7 @@ export default function ChatPage() {
                 <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
                     <Typography variant="h6" fontWeight={600}>Chat</Typography>
                     <Typography variant="body2" color="text.secondary">
-                        {connected ? `${onlineContacts.length} en línea` : 'Conectando...'}
+                        {connected ? `${onlineCount} en línea · ${contacts.length} total` : 'Conectando...'}
                     </Typography>
                 </Box>
 
@@ -191,48 +200,55 @@ export default function ChatPage() {
                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1 }}>
                         <CircularProgress size={32} />
                     </Box>
-                ) : onlineContacts.length === 0 ? (
+                ) : sortedContacts.length === 0 ? (
                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1, px: 3 }}>
                         <Typography color="text.secondary" textAlign="center" variant="body2">
-                            No hay usuarios en línea
+                            No hay conversaciones aún
                         </Typography>
                     </Box>
                 ) : (
                     <List sx={{ flex: 1, overflow: 'auto', p: 0 }}>
-                        {onlineContacts.map(contact => (
-                            <React.Fragment key={contact.email}>
-                                <ListItemButton
-                                    selected={currentChat === contact.email}
-                                    onClick={() => joinChat(contact.email!)}
-                                >
-                                    <ListItemAvatar>
-                                        <Badge
-                                            overlap="circular"
-                                            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                                            badgeContent={
-                                                <Box sx={{
-                                                    width: 10, height: 10,
-                                                    borderRadius: '50%',
-                                                    bgcolor: 'success.main',
-                                                    border: '2px solid white',
-                                                }} />
-                                            }
-                                        >
-                                            <Avatar sx={{ bgcolor: 'primary.main' }}>
-                                                {(contact.name || contact.email || '?')[0].toUpperCase()}
-                                            </Avatar>
-                                        </Badge>
-                                    </ListItemAvatar>
-                                    <ListItemText
-                                        primary={contact.name || contact.email}
-                                        secondary="En línea"
-                                        primaryTypographyProps={{ fontWeight: 500, noWrap: true }}
-                                        secondaryTypographyProps={{ color: 'success.main', fontSize: '0.75rem' }}
-                                    />
-                                </ListItemButton>
-                                <Divider component="li" />
-                            </React.Fragment>
-                        ))}
+                        {sortedContacts.map(contact => {
+                            const isOnline = !!contact.status;
+                            return (
+                                <React.Fragment key={contact.email}>
+                                    <ListItemButton
+                                        selected={currentChat === contact.email}
+                                        onClick={() => joinChat(contact.email!)}
+                                        sx={{ opacity: isOnline ? 1 : 0.6 }}
+                                    >
+                                        <ListItemAvatar>
+                                            <Badge
+                                                overlap="circular"
+                                                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                                                badgeContent={
+                                                    <Box sx={{
+                                                        width: 10, height: 10,
+                                                        borderRadius: '50%',
+                                                        bgcolor: isOnline ? 'success.main' : 'grey.400',
+                                                        border: '2px solid white',
+                                                    }} />
+                                                }
+                                            >
+                                                <Avatar sx={{ bgcolor: isOnline ? 'primary.main' : 'grey.400' }}>
+                                                    {(contact.name || contact.email || '?')[0].toUpperCase()}
+                                                </Avatar>
+                                            </Badge>
+                                        </ListItemAvatar>
+                                        <ListItemText
+                                            primary={contact.name || contact.email}
+                                            secondary={isOnline ? 'En línea' : 'Desconectado'}
+                                            primaryTypographyProps={{ fontWeight: 500, noWrap: true }}
+                                            secondaryTypographyProps={{
+                                                color: isOnline ? 'success.main' : 'text.disabled',
+                                                fontSize: '0.75rem',
+                                            }}
+                                        />
+                                    </ListItemButton>
+                                    <Divider component="li" />
+                                </React.Fragment>
+                            );
+                        })}
                     </List>
                 )}
             </Paper>
@@ -279,6 +295,7 @@ export default function ChatPage() {
                         }}>
                             {messages.filter(m => m.type === 'CHAT').map((msg, i) => {
                                 const isMine = msg.sender !== currentChat;
+                                const hasProduct = !!msg.productName;
                                 return (
                                     <Box key={msg.id || i} sx={{
                                         display: 'flex',
@@ -295,6 +312,37 @@ export default function ChatPage() {
                                                 borderColor: 'divider',
                                             }}
                                         >
+                                            {hasProduct && (
+                                                <Box sx={{
+                                                    display: 'flex', gap: 1.5, mb: 1, p: 1,
+                                                    borderRadius: 1.5,
+                                                    bgcolor: isMine ? 'rgba(255,255,255,0.12)' : 'action.hover',
+                                                }}>
+                                                    {msg.productImage && (
+                                                        <Box
+                                                            component="img"
+                                                            src={msg.productImage}
+                                                            alt={msg.productName}
+                                                            sx={{ width: 56, height: 56, borderRadius: 1, objectFit: 'cover', flexShrink: 0 }}
+                                                        />
+                                                    )}
+                                                    <Box sx={{ minWidth: 0 }}>
+                                                        <Typography variant="body2" fontWeight={600} noWrap>
+                                                            {msg.productName}
+                                                        </Typography>
+                                                        {msg.productPrice != null && (
+                                                            <Typography variant="body2" fontWeight={500}>
+                                                                ${Number(msg.productPrice).toLocaleString()}
+                                                            </Typography>
+                                                        )}
+                                                        {msg.variantDetails && (
+                                                            <Typography variant="caption" sx={{ opacity: 0.8 }}>
+                                                                {msg.variantDetails}
+                                                            </Typography>
+                                                        )}
+                                                    </Box>
+                                                </Box>
+                                            )}
                                             <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
                                                 {msg.content}
                                             </Typography>
