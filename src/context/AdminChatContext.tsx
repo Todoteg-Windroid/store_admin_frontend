@@ -3,6 +3,7 @@ import { jwtDecode } from 'jwt-decode';
 import { getToken, isTokenExpired } from '../utils/tokenManagement';
 
 const CHAT_WS_URL = import.meta.env.VITE_CHAT_WS_URL || 'ws://localhost:8081/chat-socket';
+const CHAT_API_URL = import.meta.env.VITE_CHAT_API_URL || 'http://localhost:8081/api';
 
 interface ChatUser {
     name?: string;
@@ -56,9 +57,25 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
     const currentChatRef = useRef<string | null>(null);
     const contactsRef = useRef<ChatUser[]>([]);
     const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => { currentChatRef.current = currentChat; }, [currentChat]);
+
+    // Fetch contacts via REST (reliable, no race conditions)
+    const fetchContacts = useCallback(async () => {
+        const token = getToken();
+        if (!token || isTokenExpired(token)) return;
+        try {
+            const res = await fetch(`${CHAT_API_URL}/contacts`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (!res.ok) return;
+            const data: ChatUser[] = await res.json();
+            setContacts(data);
+            contactsRef.current = data;
+        } catch (e) {
+            console.warn('Chat: failed to fetch contacts', e);
+        }
+    }, []);
 
     const connectWs = useCallback(() => {
         if (wsRef.current?.readyState === WebSocket.OPEN ||
@@ -74,13 +91,6 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
             setConnected(true);
             ws.send(JSON.stringify({ type: 'JOIN', username: 'Admin' }));
             joinedRef.current = true;
-            // Retry if contacts not received (handles race conditions on page refresh)
-            if (retryTimer.current) clearTimeout(retryTimer.current);
-            retryTimer.current = setTimeout(() => {
-                if (contactsRef.current.length === 0 && ws.readyState === WebSocket.OPEN) {
-                    ws.send(JSON.stringify({ type: 'JOIN', username: 'Admin' }));
-                }
-            }, 1500);
         };
 
         ws.onmessage = (event: MessageEvent) => {
@@ -96,12 +106,13 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
                         });
                     }
                 } else if (data.name !== undefined || data.email !== undefined) {
+                    // Real-time contact update (status change or new contact from first message)
                     setContacts(prev => {
                         const idx = prev.findIndex(c => c.email === data.email);
                         let next;
                         if (idx >= 0) {
                             next = [...prev];
-                            next[idx] = data;
+                            next[idx] = { ...prev[idx], ...data };
                         } else {
                             next = [...prev, data];
                         }
@@ -129,12 +140,11 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
 
     // Connect on mount (DashboardLayout = authenticated)
     useEffect(() => {
+        fetchContacts();
         connectWs();
         return () => {
             if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
-            if (retryTimer.current) clearTimeout(retryTimer.current);
             reconnectTimer.current = null;
-            retryTimer.current = null;
             const ws = wsRef.current;
             if (ws) {
                 ws.onclose = null;
@@ -147,7 +157,7 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
             setConnected(false);
             joinedRef.current = false;
         };
-    }, [connectWs]);
+    }, [connectWs, fetchContacts]);
 
     const joinChat = useCallback((recipientEmail: string) => {
         const ws = wsRef.current;
