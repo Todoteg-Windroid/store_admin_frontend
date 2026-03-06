@@ -54,7 +54,9 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
     const wsRef = useRef<WebSocket | null>(null);
     const joinedRef = useRef(false);
     const currentChatRef = useRef<string | null>(null);
+    const contactsRef = useRef<ChatUser[]>([]);
     const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => { currentChatRef.current = currentChat; }, [currentChat]);
 
@@ -72,6 +74,13 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
             setConnected(true);
             ws.send(JSON.stringify({ type: 'JOIN', username: 'Admin' }));
             joinedRef.current = true;
+            // Retry if contacts not received (handles race conditions on page refresh)
+            if (retryTimer.current) clearTimeout(retryTimer.current);
+            retryTimer.current = setTimeout(() => {
+                if (contactsRef.current.length === 0 && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: 'JOIN', username: 'Admin' }));
+                }
+            }, 1500);
         };
 
         ws.onmessage = (event: MessageEvent) => {
@@ -89,12 +98,15 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
                 } else if (data.name !== undefined || data.email !== undefined) {
                     setContacts(prev => {
                         const idx = prev.findIndex(c => c.email === data.email);
+                        let next;
                         if (idx >= 0) {
-                            const updated = [...prev];
-                            updated[idx] = data;
-                            return updated;
+                            next = [...prev];
+                            next[idx] = data;
+                        } else {
+                            next = [...prev, data];
                         }
-                        return [...prev, data];
+                        contactsRef.current = next;
+                        return next;
                     });
                 }
             } catch (e) {
@@ -120,7 +132,9 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
         connectWs();
         return () => {
             if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+            if (retryTimer.current) clearTimeout(retryTimer.current);
             reconnectTimer.current = null;
+            retryTimer.current = null;
             const ws = wsRef.current;
             if (ws) {
                 ws.onclose = null;
