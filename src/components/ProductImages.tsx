@@ -166,7 +166,7 @@ export default function ProductImages() {
     }
   }, []);
 
-  const renderContent = React.useMemo(() => {
+  function renderContent() {
     if (isLoadingProduct) {
       return (
         <Box
@@ -344,19 +344,7 @@ export default function ProductImages() {
         </Box>
       </Box>
     );
-  }, [
-    isLoadingProduct,
-    error,
-    product,
-    imagePreview,
-    isUploadingImage,
-    isDeletingImage,
-    handleImageSelect,
-    handleUploadImage,
-    handleCancelPreview,
-    handleDeleteImage,
-    handleBack,
-  ]);
+  }
 
   const pageTitle = product ? `Imágenes - ${product.title}` : 'Gestionar Imágenes';
 
@@ -369,7 +357,7 @@ export default function ProductImages() {
         { title: 'Imágenes' },
       ]}
     >
-      <Box sx={{ display: 'flex', flex: 1, width: '100%' }}>{renderContent}</Box>
+      <Box sx={{ display: 'flex', flex: 1, width: '100%' }}>{renderContent()}</Box>
     </PageContainer>
   );
 }

@@ -52,7 +52,7 @@ export default function VariantTypeList() {
 
   const [editId, setEditId] = React.useState<number | null>(null);
 
-  const handleOpen = (variant?: any) => {
+  const handleOpen = React.useCallback((variant?: any) => {
     if (variant) {
       setEditId(variant.id);
       setName(variant.name);
@@ -65,11 +65,11 @@ export default function VariantTypeList() {
       setOptions([{ value: '', metaValue: '' }]);
     }
     setOpen(true);
-  };
+  }, []);
 
-  const handleClose = () => {
+  const handleClose = React.useCallback(() => {
     setOpen(false);
-  };
+  }, []);
 
   const handleAddOption = () => {
     setOptions([...options, { value: '', metaValue: '' }]);
@@ -85,7 +85,7 @@ export default function VariantTypeList() {
     setOptions(options.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = React.useCallback(async () => {
     if (!name.trim()) {
       notifications.show('El nombre es requerido', { severity: 'error' });
       return;
@@ -109,9 +109,9 @@ export default function VariantTypeList() {
     } catch (error) {
       notifications.show(extractErrorMessage(error), { severity: 'error' });
     }
-  };
+  }, [name, options, editId, type, dispatch, notifications, handleClose]);
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = React.useCallback(async (id: number) => {
     if (window.confirm('¿Seguro que deseas eliminar este tipo de variante? Esta acción no se puede deshacer.')) {
       try {
         await dispatch(AccionesVariant.eliminarVariante(id));
@@ -120,7 +120,7 @@ export default function VariantTypeList() {
         notifications.show(extractErrorMessage(error), { severity: 'error' });
       }
     }
-  };
+  }, [dispatch, notifications]);
 
   return (
     <PageContainer
@@ -154,7 +154,7 @@ export default function VariantTypeList() {
                       key={opt.id} 
                       label={opt.value} 
                       variant="outlined" 
-                      icon={opt.metaValue ? <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: opt.metaValue, ml: 1, border: '1px solid #ccc' }} /> : undefined}
+                      icon={opt.metaValue ? <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: opt.metaValue, ml: 1, border: 1, borderColor: 'divider' }} /> : undefined}
                     />
                   ))}
                 </Box>
@@ -204,7 +204,7 @@ export default function VariantTypeList() {
                     onChange={e => handleOptionChange(index, 'metaValue', e.target.value)} 
                     placeholder="#FF0000"
                     sx={{ width: 150 }}
-                    slotProps={{ input: { startAdornment: opt.metaValue ? <Box sx={{ width: 16, height: 16, borderRadius: '50%', bgcolor: opt.metaValue, mr: 1, border: '1px solid #ccc', flexShrink: 0 }} /> : null } }}
+                    slotProps={{ input: { startAdornment: opt.metaValue ? <Box sx={{ width: 16, height: 16, borderRadius: '50%', bgcolor: opt.metaValue, mr: 1, border: 1, borderColor: 'divider', flexShrink: 0 }} /> : null } }}
                   />
                 )}
                 <IconButton color="error" onClick={() => handleRemoveOption(index)} disabled={options.length === 1}>

@@ -446,6 +446,16 @@ export default function ProductForm(props: ProductFormProps) {
               <FormHelperText>{formErrors.status ?? ' '}</FormHelperText>
             </FormControl>
           </Grid>
+          <Grid size={{ xs: 12, md: 4 }}>
+            <FormControl fullWidth>
+              <InputLabel>Tipo</InputLabel>
+              <Select value={formValues.type ?? 'product'} onChange={handleSelectFieldChange} name="type" label="Tipo" fullWidth>
+                <MenuItem value="product">Producto</MenuItem>
+                <MenuItem value="service">Servicio</MenuItem>
+              </Select>
+              <FormHelperText>{' '}</FormHelperText>
+            </FormControl>
+          </Grid>
           <Grid size={12}>
             <OptimizedTextField 
                 label="Slug" 
@@ -478,6 +488,7 @@ export default function ProductForm(props: ProductFormProps) {
             />
           </Grid>
           {/* Stock removed, managed by variants */}
+          {formValues.type !== 'service' && (<>
           <Grid size={12} sx={{ mt: 2 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
               <Typography variant="h6">Stock e Inventario</Typography>
@@ -508,6 +519,7 @@ export default function ProductForm(props: ProductFormProps) {
               />
             </Grid>
           )}
+          </>)}
           <Grid size={12} sx={{ mt: 2 }}><Typography variant="h6" gutterBottom>Categorías</Typography></Grid>
           <Grid size={12}><Paper variant="outlined" sx={{ p: 2, display: 'flex', flexWrap: 'wrap', gap: 2 }}>
             {tags.map(t => <FormControlLabel key={t.id} control={<Checkbox checked={((formValues.tagIds as number[]) || []).includes(t.id)} onChange={e => handleMultiSelectChange('tagIds', t.id, e.target.checked)} />} label={t.name} />)}

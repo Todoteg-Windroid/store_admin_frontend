@@ -8,7 +8,9 @@ import Chip from '@mui/material/Chip';
 import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import StorageIcon from '@mui/icons-material/Storage';
 import type { Product } from '../models/Product';
 import type { CreateVideoRequest } from '../models/VideoReel';
 import httpClient from '../services/httpClient';
@@ -40,11 +42,14 @@ export default function VideoForm({
   products,
 }: VideoFormProps) {
   const { values, errors } = formState;
-  const [isUploading, setIsUploading] = useState(false);
-  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [isUploadingThumbCloudinary, setIsUploadingThumbCloudinary] = useState(false);
+  const [isUploadingThumbLocal, setIsUploadingThumbLocal] = useState(false);
+  const [isUploadingVideoCloudinary, setIsUploadingVideoCloudinary] = useState(false);
+  const [isUploadingVideoLocal, setIsUploadingVideoLocal] = useState(false);
 
-  const handleFileUpload = async (
+  const handleUpload = async (
     file: File,
+    endpoint: string,
     fieldName: 'thumbnailUrl' | 'videoUrl',
     setLoading: (v: boolean) => void
   ) => {
@@ -52,7 +57,7 @@ export default function VideoForm({
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const { data } = await httpClient.post('/admin/upload', formData, {
+      const { data } = await httpClient.post(endpoint, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       onFieldChange(fieldName, data.url);
@@ -63,51 +68,143 @@ export default function VideoForm({
     }
   };
 
+  const isUploadingThumb = isUploadingThumbCloudinary || isUploadingThumbLocal;
+  const isUploadingVideo = isUploadingVideoCloudinary || isUploadingVideoLocal;
+
   return (
     <Box sx={{ p: 3 }}>
       <Stack spacing={3}>
-        <TextField
-          label="URL de Miniatura"
-          value={values.thumbnailUrl || ''}
-          onChange={(e) => onFieldChange('thumbnailUrl', e.target.value)}
-          error={!!errors.thumbnailUrl}
-          helperText={errors.thumbnailUrl}
-          placeholder="https://ejemplo.com/miniatura.jpg"
-          required
-          fullWidth
-        />
 
-        <Button
-          component="label"
-          variant="outlined"
-          startIcon={isUploading ? <CircularProgress size={18} /> : <CloudUploadIcon />}
-          disabled={isUploading}
-        >
-          {isUploading ? 'Subiendo...' : 'Subir miniatura desde PC'}
-          <input
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) handleFileUpload(file, 'thumbnailUrl', setIsUploading);
-              e.target.value = '';
-            }}
-          />
-        </Button>
-
-        {values.thumbnailUrl && (
-          <Box sx={{ width: 120, aspectRatio: '9/16', borderRadius: 2, overflow: 'hidden', bgcolor: 'grey.100' }}>
-            <img
-              src={values.thumbnailUrl}
-              alt="Preview"
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-            />
-          </Box>
-        )}
-
+        {/* ── Miniatura: dual-mode ── */}
         <Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1, fontWeight: 500 }}>
+            Miniatura (thumbnail) *
+          </Typography>
+
+          <Stack direction="row" spacing={1.5} sx={{ mb: 1.5 }}>
+            <Button
+              component="label"
+              variant="contained"
+              color="primary"
+              startIcon={isUploadingThumbCloudinary ? <CircularProgress size={18} color="inherit" /> : <CloudUploadIcon />}
+              disabled={isUploadingThumb}
+              size="small"
+            >
+              {isUploadingThumbCloudinary ? 'Subiendo...' : 'Subir a Cloudinary'}
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleUpload(file, '/admin/videos/upload-image', 'thumbnailUrl', setIsUploadingThumbCloudinary);
+                  e.target.value = '';
+                }}
+              />
+            </Button>
+
+            <Button
+              component="label"
+              variant="outlined"
+              color="secondary"
+              startIcon={isUploadingThumbLocal ? <CircularProgress size={18} /> : <StorageIcon />}
+              disabled={isUploadingThumb}
+              size="small"
+            >
+              {isUploadingThumbLocal ? 'Subiendo...' : 'Subir al servidor'}
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleUpload(file, '/admin/upload', 'thumbnailUrl', setIsUploadingThumbLocal);
+                  e.target.value = '';
+                }}
+              />
+            </Button>
+          </Stack>
+
+          <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mb: 1.5 }}>
+            Cloudinary (recomendado) · Servidor local (fallback)
+          </Typography>
+
+          <TextField
+            label="URL de Miniatura"
+            value={values.thumbnailUrl || ''}
+            onChange={(e) => onFieldChange('thumbnailUrl', e.target.value)}
+            error={!!errors.thumbnailUrl}
+            helperText={errors.thumbnailUrl || 'O pegá una URL directamente'}
+            placeholder="https://res.cloudinary.com/..."
+            required
+            fullWidth
+            size="small"
+          />
+
+          {values.thumbnailUrl && (
+            <Box sx={{ mt: 1.5, width: 120, aspectRatio: '9/16', borderRadius: 2, overflow: 'hidden', bgcolor: 'grey.100' }}>
+              <img
+                src={values.thumbnailUrl}
+                alt="Preview"
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+              />
+            </Box>
+          )}
+        </Box>
+
+        <Divider />
+
+        {/* ── Video: dual-mode ── */}
+        <Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1, fontWeight: 500 }}>
+            Video
+          </Typography>
+
+          <Stack direction="row" spacing={1.5} sx={{ mb: 1.5 }}>
+            <Button
+              component="label"
+              variant="outlined"
+              color="secondary"
+              startIcon={isUploadingVideoLocal ? <CircularProgress size={18} /> : <StorageIcon />}
+              disabled={isUploadingVideo}
+              size="small"
+            >
+              {isUploadingVideoLocal ? 'Subiendo...' : 'Subir al servidor'}
+              <input
+                type="file"
+                accept="video/*"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleUpload(file, '/admin/upload', 'videoUrl', setIsUploadingVideoLocal);
+                  e.target.value = '';
+                }}
+              />
+            </Button>
+
+            <Button
+              component="label"
+              variant="contained"
+              color="primary"
+              startIcon={isUploadingVideoCloudinary ? <CircularProgress size={18} color="inherit" /> : <CloudUploadIcon />}
+              disabled={isUploadingVideo}
+              size="small"
+            >
+              {isUploadingVideoCloudinary ? 'Subiendo...' : 'Subir a Cloudinary'}
+              <input
+                type="file"
+                accept="video/*"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleUpload(file, '/admin/videos/upload-image', 'videoUrl', setIsUploadingVideoCloudinary);
+                  e.target.value = '';
+                }}
+              />
+            </Button>
+          </Stack>
+
           <TextField
             label="URL del Video"
             value={values.videoUrl || ''}
@@ -117,36 +214,26 @@ export default function VideoForm({
             placeholder="https://www.youtube.com/watch?v=... o enlace de TikTok, Instagram, Facebook"
             fullWidth
           />
-          <Button
-            component="label"
-            variant="outlined"
-            startIcon={isUploadingVideo ? <CircularProgress size={18} /> : <CloudUploadIcon />}
-            disabled={isUploadingVideo}
-            sx={{ mt: 1 }}
-          >
-            {isUploadingVideo ? 'Subiendo video...' : 'Subir video desde PC'}
-            <input
-              type="file"
-              accept="video/*"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) handleFileUpload(file, 'videoUrl', setIsUploadingVideo);
-                e.target.value = '';
-              }}
-            />
-          </Button>
+
           <Stack direction="row" spacing={0.5} sx={{ mt: 1 }}>
             {SUPPORTED_PLATFORMS.map((p) => (
               <Chip key={p} label={p} size="small" variant="outlined" />
             ))}
           </Stack>
+
           {values.videoUrl && values.videoUrl.includes('/uploads/') && (
-            <Typography variant="caption" color="success.main" sx={{ mt: 0.5 }}>
+            <Typography variant="caption" color="success.main" sx={{ mt: 0.5, display: 'block' }}>
               ✓ Video subido al servidor
             </Typography>
           )}
+          {values.videoUrl && values.videoUrl.includes('cloudinary.com') && (
+            <Typography variant="caption" color="primary" sx={{ mt: 0.5, display: 'block' }}>
+              ✓ Video en Cloudinary
+            </Typography>
+          )}
         </Box>
+
+        <Divider />
 
         <TextField
           label="Nombre de usuario"

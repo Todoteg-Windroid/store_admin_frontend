@@ -11,7 +11,9 @@ import BarChartIcon from '@mui/icons-material/BarChart';
 import DescriptionIcon from '@mui/icons-material/Description';
 import LayersIcon from '@mui/icons-material/Layers';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
+import ViewModuleIcon from '@mui/icons-material/ViewModule';
 import ChatIcon from '@mui/icons-material/Chat';
+import CollectionsIcon from '@mui/icons-material/Collections';
 import { matchPath, useLocation } from 'react-router';
 import DashboardSidebarContext from '../context/DashboardSidebarContext';
 import { DRAWER_WIDTH, MINI_DRAWER_WIDTH } from '../constants';
@@ -171,6 +173,20 @@ export default function DashboardSidebar({
               icon={<PlayCircleOutlineIcon />}
               href="/videos"
               selected={!!matchPath('/videos/*', pathname)}
+            />
+            <DashboardSidebarPageItem
+              id="banners"
+              title="Anuncios"
+              icon={<ViewModuleIcon />}
+              href="/banners"
+              selected={!!matchPath('/banners/*', pathname)}
+            />
+            <DashboardSidebarPageItem
+              id="collections"
+              title="Colecciones"
+              icon={<CollectionsIcon />}
+              href="/collections"
+              selected={!!matchPath('/collections/*', pathname)}
             />
             <DashboardSidebarPageItem
               id="catalog-attrs"

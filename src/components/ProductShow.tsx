@@ -49,7 +49,6 @@ export default function ProductShow() {
   React.useEffect(() => {
     loadData();
 
-    // Cleanup: limpiar el producto actual cuando se desmonte el componente
     return () => {
       dispatch(AccionesProduct.limpiarProductoActual());
     };
@@ -64,9 +63,7 @@ export default function ProductShow() {
   }, [navigate, productId]);
 
   const handleProductDelete = React.useCallback(async () => {
-    if (!product) {
-      return;
-    }
+    if (!product) return;
 
     const confirmed = await dialogs.confirm(
       `¿Deseas eliminar "${product.title}"?`,
@@ -81,21 +78,16 @@ export default function ProductShow() {
     if (confirmed) {
       try {
         await dispatch(AccionesProduct.borrarProducto(Number(productId)));
-
         navigate('/products');
-
         notifications.show('Producto eliminado exitosamente.', {
           severity: 'success',
           autoHideDuration: 3000,
         });
       } catch (deleteError) {
-        notifications.show(
-          extractErrorMessage(deleteError),
-          {
-            severity: 'error',
-            autoHideDuration: 3000,
-          },
-        );
+        notifications.show(extractErrorMessage(deleteError), {
+          severity: 'error',
+          autoHideDuration: 3000,
+        });
       }
     }
   }, [product, dialogs, productId, navigate, notifications, dispatch]);
@@ -104,7 +96,10 @@ export default function ProductShow() {
     navigate('/products');
   }, [navigate]);
 
-  const renderShow = React.useMemo(() => {
+  const pageTitle = `Producto ${productId}`;
+
+  // Conditional rendering directo — sin useMemo sobre JSX
+  const renderContent = () => {
     if (isLoading) {
       return (
         <Box
@@ -122,6 +117,7 @@ export default function ProductShow() {
         </Box>
       );
     }
+
     if (error) {
       return (
         <Box sx={{ flexGrow: 1 }}>
@@ -182,7 +178,7 @@ export default function ProductShow() {
           <Grid size={12}>
             <Paper sx={{ px: 2, py: 1 }}>
               <Typography variant="overline">Descripción</Typography>
-              <Box 
+              <Box
                 className="quill-content"
                 dangerouslySetInnerHTML={{ __html: product.description || '' }}
                 sx={{ mb: 1, '& img': { maxWidth: '100%', height: 'auto' } }}
@@ -197,7 +193,7 @@ export default function ProductShow() {
                 <Grid container spacing={1} sx={{ mt: 1 }}>
                   {Object.entries(product.attributes).map(([key, value]) => (
                     <Grid size={{ xs: 12, sm: 6 }} key={key}>
-                      <Box sx={{ display: 'flex', borderBottom: '1px solid #eee', py: 0.5 }}>
+                      <Box sx={{ display: 'flex', borderBottom: 1, borderColor: 'divider', py: 0.5 }}>
                         <Typography variant="subtitle2" sx={{ width: '40%', fontWeight: 'bold' }}>{key}</Typography>
                         <Typography variant="body2" sx={{ width: '60%' }}>{String(value)}</Typography>
                       </Box>
@@ -243,15 +239,15 @@ export default function ProductShow() {
                   </Typography>
                 ) : (
                   product.variants.map((v: any) => (
-                    <Box key={v.id} sx={{ p: 1, border: '1px solid #eee', borderRadius: 1 }}>
+                    <Box key={v.id} sx={{ p: 1, border: 1, borderColor: 'divider', borderRadius: 1 }}>
                       <Typography variant="body2" sx={{ fontWeight: 'bold' }}>SKU: {v.sku} - Stock: {v.stock}</Typography>
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
                         {v.options?.map((opt: any) => (
-                          <Chip 
-                            key={opt.id} 
-                            label={opt.value} 
-                            size="small" 
-                            variant="outlined" 
+                          <Chip
+                            key={opt.id}
+                            label={opt.value}
+                            size="small"
+                            variant="outlined"
                             icon={opt.metaValue ? <Box sx={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: opt.metaValue, ml: 1, border: '1px solid #ddd' }} /> : undefined}
                           />
                         ))}
@@ -336,44 +332,21 @@ export default function ProductShow() {
         <Divider sx={{ my: 3 }} />
 
         <Stack direction="row" spacing={2} justifyContent="space-between">
-          <Button
-            variant="contained"
-            startIcon={<ArrowBackIcon />}
-            onClick={handleBack}
-          >
+          <Button variant="contained" startIcon={<ArrowBackIcon />} onClick={handleBack}>
             Atrás
           </Button>
           <Stack direction="row" spacing={2}>
-            <Button
-              variant="contained"
-              startIcon={<EditIcon />}
-              onClick={handleProductEdit}
-            >
+            <Button variant="contained" startIcon={<EditIcon />} onClick={handleProductEdit}>
               Editar
             </Button>
-            <Button
-              variant="contained"
-              color="error"
-              startIcon={<DeleteIcon />}
-              onClick={handleProductDelete}
-            >
+            <Button variant="contained" color="error" startIcon={<DeleteIcon />} onClick={handleProductDelete}>
               Eliminar
             </Button>
           </Stack>
         </Stack>
       </Box>
     );
-  }, [
-    isLoading,
-    error,
-    product,
-    handleBack,
-    handleProductEdit,
-    handleManageImages,
-    handleProductDelete,
-  ]);
-
-  const pageTitle = `Producto ${productId}`;
+  };
 
   return (
     <PageContainer
@@ -383,7 +356,7 @@ export default function ProductShow() {
         { title: pageTitle },
       ]}
     >
-      <Box sx={{ display: 'flex', flex: 1, width: '100%' }}>{renderShow}</Box>
+      <Box sx={{ display: 'flex', flex: 1, width: '100%' }}>{renderContent()}</Box>
     </PageContainer>
   );
 }

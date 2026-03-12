@@ -86,10 +86,16 @@ export default function OrderList() {
     [navigate],
   );
 
-  const getStatusColor = (status: string) => {
-    const map: any = { PENDING: 'warning', PROCESSING: 'info', SHIPPED: 'secondary', DELIVERED: 'success', CANCELLED: 'error' };
-    return map[status.toUpperCase()] || 'default';
-  };
+  const getStatusColor = React.useCallback((status: string): 'warning' | 'info' | 'secondary' | 'success' | 'error' | 'default' => {
+    const map: Record<string, 'warning' | 'info' | 'secondary' | 'success' | 'error'> = {
+      'Pendiente': 'warning',
+      'En Preparacion': 'info',
+      'Enviado': 'secondary',
+      'Entregado': 'success',
+      'Cancelado': 'error',
+    };
+    return map[status] ?? 'default';
+  }, []);
 
   const columns = React.useMemo<GridColDef<OrderSummaryDTO>[]>(
     () => [
@@ -116,7 +122,7 @@ export default function OrderList() {
         ],
       },
     ],
-    [handleViewOrder],
+    [handleViewOrder, getStatusColor],
   );
 
   return (

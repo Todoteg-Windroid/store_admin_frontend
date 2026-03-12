@@ -7,18 +7,21 @@ import { useDispatch, useSelector } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
 import { extractErrorMessage } from '../utils/errorUtils';
 import { AccionesProduct } from '../store/actions/product';
+import { AccionesTag } from '../store/actions/tag';
+import { AccionesVariant } from '../store/actions/variant';
 import {
   productoActualSelector,
   obtenerProductoEnProgresoSelector,
   errorObtenerProductoSelector,
 } from '../store/selectors/product';
+import { listaTagsSelector } from '../store/selectors/tag';
+import { listaVariantesSelector } from '../store/selectors/variant';
 import ProductForm, {
   type FormFieldValue,
   type ProductFormState,
 } from './ProductForm';
 import PageContainer from './PageContainer';
 import type { UpdateProductRequest } from '../models/Product';
-import httpClient from '../services/httpClient';
 
 const generateSlug = (title: string): string => {
   return title
@@ -75,10 +78,10 @@ function ProductEditForm({
       setFormState((prevState) => {
         let newValues: Partial<ProductFormState['values']>;
         if (name === 'title' && value) {
-          newValues = { 
-            ...prevState.values, 
+          newValues = {
+            ...prevState.values,
             title: value as string,
-            slug: generateSlug(value as string)
+            slug: generateSlug(value as string),
           };
         } else {
           newValues = { ...prevState.values, [name]: value };
@@ -90,10 +93,7 @@ function ProductEditForm({
           [name]: errors[name as keyof UpdateProductRequest],
         };
 
-        return {
-          values: newValues,
-          errors: newErrors,
-        };
+        return { values: newValues, errors: newErrors };
       });
     },
     [],
@@ -101,19 +101,13 @@ function ProductEditForm({
 
   const handleFormSubmit = React.useCallback(async () => {
     const { errors, isValid } = validateProduct(formState.values as UpdateProductRequest);
-    
+
     if (!isValid) {
-      setFormState((prev) => ({
-        ...prev,
-        errors,
-      }));
+      setFormState((prev) => ({ ...prev, errors }));
       return;
     }
-    
-    setFormState((prev) => ({
-      ...prev,
-      errors: {},
-    }));
+
+    setFormState((prev) => ({ ...prev, errors: {} }));
 
     try {
       await onSubmit(formState.values);
@@ -121,16 +115,12 @@ function ProductEditForm({
         severity: 'success',
         autoHideDuration: 3000,
       });
-
       navigate('/products');
     } catch (editError) {
-      notifications.show(
-        extractErrorMessage(editError),
-        {
-          severity: 'error',
-          autoHideDuration: 3000,
-        },
-      );
+      notifications.show(extractErrorMessage(editError), {
+        severity: 'error',
+        autoHideDuration: 3000,
+      });
     }
   }, [formState.values, navigate, notifications, onSubmit]);
 
@@ -156,52 +146,61 @@ export default function ProductEdit() {
   const isLoading = useSelector(obtenerProductoEnProgresoSelector);
   const error = useSelector(errorObtenerProductoSelector);
 
-  // Cargar datos necesarios para el formulario
-  const [variantTypes, setVariantTypes] = React.useState([]);
-  const [tags, setTags] = React.useState([]);
+  // Datos del formulario via Redux — igual que ProductCreate
+  const tags = useSelector(listaTagsSelector) || [];
+  const variantTypes = useSelector(listaVariantesSelector) || [];
 
+  // Un solo useEffect: carga producto + catálogos en paralelo
   React.useEffect(() => {
-    // Cargar variantTypes y tags desde el backend
-    const loadFormData = async () => {
-      try {
-        const variantsData = await httpClient.get('/admin/variants/types');
-        setVariantTypes(variantsData.data);
-        const tagsData = await httpClient.get('/admin/tags');
-        setTags(tagsData.data);
-      } catch (error) {
-        console.error('Error loading form data:', error);
-      }
-    };
-    loadFormData();
-  }, []);
-
-  const loadData = React.useCallback(async () => {
     if (productId) {
-      await dispatch(AccionesProduct.obtenerProductoPorId(Number(productId)));
+      dispatch(AccionesProduct.obtenerProductoPorId(Number(productId)));
     }
-  }, [productId, dispatch]);
+    dispatch(AccionesTag.obtenerTags());
+    dispatch(AccionesVariant.obtenerVariantes());
 
-  React.useEffect(() => {
-    loadData();
-
-    // Cleanup: limpiar el producto actual cuando se desmonte el componente
     return () => {
       dispatch(AccionesProduct.limpiarProductoActual());
     };
-  }, [loadData, dispatch]);
+  }, [dispatch, productId]);
 
   const handleSubmit = React.useCallback(
     async (formValues: Partial<ProductFormState['values']>) => {
       if (productId) {
         await dispatch(
-          AccionesProduct.actualizarProducto(Number(productId), formValues as UpdateProductRequest)
+          AccionesProduct.actualizarProducto(Number(productId), formValues as UpdateProductRequest),
         );
       }
     },
     [productId, dispatch],
   );
 
-  const renderEdit = React.useMemo(() => {
+  // Convertir producto a valores iniciales del formulario (memoizado, solo recalcula cuando product cambia)
+  const initialValues = React.useMemo<Partial<ProductFormState['values']> | null>(() => {
+    if (!product) return null;
+    return {
+      title: product.title,
+      price: Number(product.price),
+      description: product.description,
+      slug: product.slug,
+      status: product.status,
+      type: product.type ?? 'product',
+      stock: product.stock ?? 0,
+      tagIds: product.tags.map((t: any) => t.id),
+      attributes: product.attributes || {},
+      variants: product.variants
+        ? product.variants.map((v: any) => ({
+            id: v.id,
+            optionIds: v.options ? v.options.map((o: any) => o.id) : [],
+            stock: v.stock,
+            sku: v.sku,
+            imageUrl: v.imageUrl,
+          }))
+        : [],
+    };
+  }, [product]);
+
+  // Conditional rendering directo — sin useMemo sobre JSX
+  const renderContent = () => {
     if (isLoading) {
       return (
         <Box
@@ -219,6 +218,7 @@ export default function ProductEdit() {
         </Box>
       );
     }
+
     if (error) {
       return (
         <Box sx={{ flexGrow: 1 }}>
@@ -227,7 +227,7 @@ export default function ProductEdit() {
       );
     }
 
-    if (!product) {
+    if (!initialValues) {
       return (
         <Box sx={{ flexGrow: 1 }}>
           <Alert severity="warning">Producto no encontrado</Alert>
@@ -235,35 +235,16 @@ export default function ProductEdit() {
       );
     }
 
-    // Convertir el producto a formato del formulario
-    const INITIAL_FORM_VALUES: Partial<ProductFormState['values']> = {
-      title: product.title,
-      price: Number(product.price),
-      description: product.description,
-      slug: product.slug,
-      status: product.status,
-      stock: product.stock ?? 0,
-      tagIds: product.tags.map((t: any) => t.id),
-      attributes: product.attributes || {},
-      variants: product.variants ? product.variants.map((v: any) => ({
-        id: v.id,
-        optionIds: v.options ? v.options.map((o: any) => o.id) : [],
-        stock: v.stock,
-        sku: v.sku,
-        imageUrl: v.imageUrl
-      })) : [],
-    };
-
     return (
       <ProductEditForm
-        initialValues={INITIAL_FORM_VALUES}
+        initialValues={initialValues}
         onSubmit={handleSubmit}
         variantTypes={variantTypes}
         tags={tags}
-        productImages={product.images || []}
+        productImages={product?.images || []}
       />
     );
-  }, [isLoading, error, product, handleSubmit, variantTypes, tags]);
+  };
 
   return (
     <PageContainer
@@ -274,7 +255,7 @@ export default function ProductEdit() {
         { title: 'Editar' },
       ]}
     >
-      <Box sx={{ display: 'flex', flex: 1 }}>{renderEdit}</Box>
+      <Box sx={{ display: 'flex', flex: 1 }}>{renderContent()}</Box>
     </PageContainer>
   );
 }

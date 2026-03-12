@@ -44,12 +44,12 @@ export default function UserList() {
 
   React.useEffect(() => { loadData(); }, [loadData]);
 
-  const handlePaginationModelChange = (model: GridPaginationModel) => {
+  const handlePaginationModelChange = React.useCallback((model: GridPaginationModel) => {
     setPaginationModel(model);
     searchParams.set('page', String(model.page));
     searchParams.set('pageSize', String(model.pageSize));
     navigate(`${pathname}?${searchParams.toString()}`);
-  };
+  }, [navigate, pathname, searchParams]);
 
   const handleViewUser = React.useCallback(
     (user: UserDashboardDTO) => () => navigate(`/users/${user.id}`),

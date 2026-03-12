@@ -4,8 +4,10 @@ import { productReducer as product } from './reducers/product'
 import { tagReducer as tag } from './reducers/tag'
 import { variantReducer as variant } from './reducers/variant'
 import { videoReducer as video } from './reducers/video'
+import { bannerReducer as banner } from './reducers/banner'
 import { orderReducer as order } from './reducers/order'
 import { userReducer as user } from './reducers/user'
+import { collectionReducer as collection } from './reducers/collection'
 
 export const store = configureStore({
   reducer: {
@@ -14,7 +16,9 @@ export const store = configureStore({
     tag,
     variant,
     video,
+    banner,
     order,
-    user
+    user,
+    collection
   }, 
 })

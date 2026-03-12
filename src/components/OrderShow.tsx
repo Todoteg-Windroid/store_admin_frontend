@@ -49,7 +49,7 @@ export default function OrderShow() {
             <Divider sx={{ mb: 2 }} />
             <Stack spacing={2}>
               {order.items.map((item, idx) => (
-                <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 2, pb: 2, borderBottom: '1px solid #eee' }}>
+                <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 2, pb: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
                   {item.product?.firstImage ? (
                     <Box component="img" src={item.product.firstImage} alt={item.product.title} sx={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 1 }} />
                   ) : <Box sx={{ width: 60, height: 60, bgcolor: 'grey.200', borderRadius: 1 }} />}
@@ -83,14 +83,20 @@ export default function OrderShow() {
             <FormControl fullWidth sx={{ mb: 2 }}>
               <InputLabel>Estado</InputLabel>
               <Select value={status} label="Estado" onChange={(e) => setStatus(e.target.value)}>
-                <MenuItem value="PENDING">PENDING</MenuItem>
-                <MenuItem value="PROCESSING">PROCESSING</MenuItem>
-                <MenuItem value="SHIPPED">SHIPPED</MenuItem>
-                <MenuItem value="DELIVERED">DELIVERED</MenuItem>
-                <MenuItem value="CANCELLED">CANCELLED</MenuItem>
+                <MenuItem value="Pendiente">Pendiente</MenuItem>
+                <MenuItem value="En Preparacion">En Preparación</MenuItem>
+                <MenuItem value="Enviado">Enviado</MenuItem>
+                <MenuItem value="Entregado">Entregado</MenuItem>
+                <MenuItem value="Cancelado">Cancelado</MenuItem>
               </Select>
             </FormControl>
-            <Button variant="contained" fullWidth onClick={handleStatusChange} disabled={isUpdating || status === order.status}>
+            <Button
+              color="primary"
+              variant="contained"
+              fullWidth
+              onClick={handleStatusChange}
+              disabled={isUpdating || status === order.status}
+            >
               Actualizar
             </Button>
           </Paper>

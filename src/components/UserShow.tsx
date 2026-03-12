@@ -23,7 +23,7 @@ export default function UserShow() {
     return () => { dispatch(AccionesUser.limpiarUserActual()); };
   }, [dispatch, userId]);
 
-  const handleToggleStatus = async () => {
+  const handleToggleStatus = React.useCallback(async () => {
     if (!userId) return;
     try {
       await dispatch(AccionesUser.toggleUserStatus(Number(userId)));
@@ -31,9 +31,9 @@ export default function UserShow() {
     } catch (err) {
       notifications.show('Error al actualizar estado', { severity: 'error' });
     }
-  };
+  }, [dispatch, userId, notifications]);
 
-  const handleRoleChange = async (isStaff: boolean, isSuperuser: boolean) => {
+  const handleRoleChange = React.useCallback(async (isStaff: boolean, isSuperuser: boolean) => {
     if (!userId) return;
     try {
       await dispatch(AccionesUser.updateRoles(Number(userId), { isStaff, isSuperuser }));
@@ -41,7 +41,7 @@ export default function UserShow() {
     } catch (err) {
       notifications.show('Error al actualizar roles', { severity: 'error' });
     }
-  };
+  }, [dispatch, userId, notifications]);
 
   if (isLoading || !user) return <PageContainer title="Usuario"><Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box></PageContainer>;
 
@@ -106,7 +106,7 @@ export default function UserShow() {
             {user.recentOrders && user.recentOrders.length > 0 ? (
               <Stack spacing={2}>
                 {user.recentOrders.map((order: any) => (
-                  <Box key={order.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, border: '1px solid #eee', borderRadius: 1 }}>
+                  <Box key={order.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1 }}>
                     <Box>
                       <Typography variant="subtitle2">Pedido #{order.id}</Typography>
                       <Typography variant="body2" color="text.secondary">{order.date}</Typography>

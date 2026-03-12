@@ -18,7 +18,7 @@ export const inputsCustomizations: Components<Theme> = {
     styleOverrides: {
       root: ({ theme }) => ({
         boxSizing: 'border-box',
-        transition: 'all 100ms ease-in',
+        transition: 'background-color 100ms ease-in, box-shadow 100ms ease-in, border-color 100ms ease-in',
         '&:focus-visible': {
           outline: `3px solid ${alpha(theme.palette.primary.main, 0.5)}`,
           outlineOffset: '2px',
@@ -70,18 +70,18 @@ export const inputsCustomizations: Components<Theme> = {
                 backgroundColor: gray[800],
               },
               ...theme.applyStyles('dark', {
-                color: 'black',
-                backgroundColor: gray[50],
-                backgroundImage: `linear-gradient(to bottom, ${gray[100]}, ${gray[50]})`,
-                boxShadow: 'inset 0 -1px 0  hsl(220, 30%, 80%)',
-                border: `1px solid ${gray[50]}`,
+                color: 'white',
+                backgroundColor: brand[600],
+                backgroundImage: `linear-gradient(to bottom, ${brand[500]}, ${brand[700]})`,
+                boxShadow: `inset 0 1px 0 ${alpha(brand[400], 0.4)}, inset 0 -1px 0 ${alpha(brand[900], 0.5)}`,
+                border: `1px solid ${brand[700]}`,
                 '&:hover': {
                   backgroundImage: 'none',
-                  backgroundColor: gray[300],
+                  backgroundColor: brand[500],
                   boxShadow: 'none',
                 },
                 '&:active': {
-                  backgroundColor: gray[400],
+                  backgroundColor: brand[700],
                 },
               }),
             },
@@ -399,24 +399,13 @@ export const inputsCustomizations: Components<Theme> = {
             borderColor: gray[500],
           },
         }),
-        variants: [
-          {
-            props: {
-              size: 'small',
-            },
-            style: {
-              height: '2.25rem',
-            },
-          },
-          {
-            props: {
-              size: 'medium',
-            },
-            style: {
-              height: '2.5rem',
-            },
-          },
-        ],
+        '&:not(.MuiInputBase-multiline)': {
+          '&.MuiInputBase-sizeSmall': { height: '2.25rem' },
+          '&.MuiInputBase-sizeMedium': { height: '2.5rem' },
+        },
+        '&.MuiInputBase-multiline': {
+          height: 'auto',
+        },
       }),
       notchedOutline: {
         border: 'none',
