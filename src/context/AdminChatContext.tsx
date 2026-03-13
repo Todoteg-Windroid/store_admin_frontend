@@ -57,6 +57,9 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
     const currentChatRef = useRef<string | null>(null);
     const contactsRef = useRef<ChatUser[]>([]);
     const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const reconnectAttempts = useRef(0);
+    const MAX_RECONNECT = 5;
+    const intentionalClose = useRef(false);
 
     useEffect(() => { currentChatRef.current = currentChat; }, [currentChat]);
 
@@ -78,6 +81,8 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const connectWs = useCallback(() => {
+        intentionalClose.current = false;
+
         if (wsRef.current?.readyState === WebSocket.OPEN ||
             wsRef.current?.readyState === WebSocket.CONNECTING) return;
 
@@ -89,6 +94,7 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
 
         ws.onopen = () => {
             setConnected(true);
+            reconnectAttempts.current = 0;
             ws.send(JSON.stringify({ type: 'JOIN', username: 'Admin' }));
             joinedRef.current = true;
         };
@@ -125,16 +131,30 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
             }
         };
 
-        ws.onerror = () => ws.close();
-        ws.onclose = () => {
+        ws.onerror = () => {
+            console.error('Chat WebSocket error — closing connection');
+            ws.close();
+        };
+        ws.onclose = (event: CloseEvent) => {
             setConnected(false);
             wsRef.current = null;
             joinedRef.current = false;
+
+            if (intentionalClose.current) return;
+            if (event.code === 1000) return;
+
+            reconnectAttempts.current += 1;
+            if (reconnectAttempts.current > MAX_RECONNECT) {
+                console.warn(`Chat: max reconnect attempts (${MAX_RECONNECT}) reached — giving up`);
+                return;
+            }
+
+            const delay = Math.min(3000 * Math.pow(2, reconnectAttempts.current - 1), 30000);
             if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
             reconnectTimer.current = setTimeout(() => {
                 const t = getToken();
                 if (t && !isTokenExpired(t)) connectWs();
-            }, 3000);
+            }, delay);
         };
     }, []);
 
@@ -145,6 +165,7 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
         return () => {
             if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
             reconnectTimer.current = null;
+            intentionalClose.current = true;
             const ws = wsRef.current;
             if (ws) {
                 ws.onclose = null;
