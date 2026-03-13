@@ -21,16 +21,11 @@ export interface UserDashboardDTO {
 
 export interface PaginaUser {
     content: UserDashboardDTO[];
-    pageable: any;
-    last: boolean;
+    pageNumber: number;
+    pageSize: number;
     totalElements: number;
     totalPages: number;
-    size: number;
-    number: number;
-    sort: any;
-    first: boolean;
-    numberOfElements: number;
-    empty: boolean;
+    last: boolean;
 }
 
 export interface UserDetailDTO extends UserDashboardDTO {

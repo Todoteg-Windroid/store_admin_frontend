@@ -1,24 +1,19 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { sessionReducer as session } from './reducers/session'
-import { productReducer as product } from './reducers/product'
-import { tagReducer as tag } from './reducers/tag'
-import { variantReducer as variant } from './reducers/variant'
-import { videoReducer as video } from './reducers/video'
-import { bannerReducer as banner } from './reducers/banner'
-import { orderReducer as order } from './reducers/order'
-import { userReducer as user } from './reducers/user'
-import { collectionReducer as collection } from './reducers/collection'
+import { colorReducer as color } from './reducers/color'
+import { sizeReducer as size } from './reducers/size'
+import { adminApi } from './adminApi'
 
 export const store = configureStore({
   reducer: {
     session,
-    product,
-    tag,
-    variant,
-    video,
-    banner,
-    order,
-    user,
-    collection
-  }, 
+    color,
+    size,
+    [adminApi.reducerPath]: adminApi.reducer,
+  },
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware().concat(adminApi.middleware),
 })
+
+export type RootState = ReturnType<typeof store.getState>
+export type AppDispatch = typeof store.dispatch

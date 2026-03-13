@@ -1,9 +1,8 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router';
-import { useDispatch } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
 import { extractErrorMessage } from '../utils/errorUtils';
-import { AccionesCollection } from '../store/actions/collection';
+import { useCreateCollectionMutation } from '../store/adminApi';
 import CollectionForm, {
     type CollectionFormFieldValue,
     type CollectionFormState,
@@ -26,8 +25,8 @@ const validateCollection = (values: CollectionFormValues) => {
 
 export default function CollectionCreate() {
     const navigate = useNavigate();
-    const dispatch = useDispatch<any>();
     const notifications = useNotifications();
+    const [createCollection] = useCreateCollectionMutation();
 
     const [formState, setFormState] = React.useState<CollectionFormState>(() => ({
         values: EMPTY_COLLECTION_FORM_VALUES,
@@ -60,7 +59,7 @@ export default function CollectionCreate() {
         }
 
         try {
-            await dispatch(AccionesCollection.crearCollection(formValuesToRequest(formState.values)));
+            await createCollection(formValuesToRequest(formState.values)).unwrap();
             notifications.show('Colección creada exitosamente.', {
                 severity: 'success',
                 autoHideDuration: 3000,
@@ -72,7 +71,7 @@ export default function CollectionCreate() {
                 { severity: 'error', autoHideDuration: 3000 },
             );
         }
-    }, [formState.values, navigate, notifications, dispatch]);
+    }, [formState.values, navigate, notifications, createCollection]);
 
     return (
         <PageContainer

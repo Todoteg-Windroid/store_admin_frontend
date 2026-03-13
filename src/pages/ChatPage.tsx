@@ -15,12 +15,12 @@ import CircularProgress from '@mui/material/CircularProgress';
 import SendIcon from '@mui/icons-material/Send';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
-import { useAdminChat } from '../context/AdminChatContext';
+import { useAdminChat, AdminChatProvider } from '../context/AdminChatContext';
 
-export default function ChatPage() {
+function ChatPageContent() {
     const {
         connected, contacts, currentChat, messages,
-        joinChat, leaveChat, sendMessage, getMyEmail,
+        joinChat, leaveChat, sendMessage,
     } = useAdminChat();
 
     const [input, setInput] = useState('');
@@ -259,5 +259,13 @@ export default function ChatPage() {
                 )}
             </Box>
         </Box>
+    );
+}
+
+export default function ChatPage() {
+    return (
+        <AdminChatProvider>
+            <ChatPageContent />
+        </AdminChatProvider>
     );
 }

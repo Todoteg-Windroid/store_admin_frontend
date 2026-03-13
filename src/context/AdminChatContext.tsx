@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { jwtDecode } from 'jwt-decode';
 import { getToken, isTokenExpired } from '../utils/tokenManagement';
 
@@ -40,17 +40,17 @@ interface AdminChatContextType {
 
 const AdminChatContext = createContext<AdminChatContextType | null>(null);
 
-const getEmailFromToken = (): string | null => {
-    const token = getToken();
-    if (!token) return null;
-    try { return (jwtDecode(token) as any).sub || null; } catch { return null; }
-};
-
 export function AdminChatProvider({ children }: { children: React.ReactNode }) {
     const [connected, setConnected] = useState(false);
     const [contacts, setContacts] = useState<ChatUser[]>([]);
     const [currentChat, setCurrentChat] = useState<string | null>(null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+    const getMyEmail = useCallback((): string | null => {
+        const token = getToken();
+        if (!token) return null;
+        try { return (jwtDecode(token) as any).sub || null; } catch { return null; }
+    }, []);
 
     const wsRef = useRef<WebSocket | null>(null);
     const joinedRef = useRef(false);
@@ -149,7 +149,7 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
             if (ws) {
                 ws.onclose = null;
                 if (joinedRef.current) {
-                    try { ws.send(JSON.stringify({ type: 'LEAVE', sender: getEmailFromToken() })); } catch {}
+                    try { ws.send(JSON.stringify({ type: 'LEAVE', sender: getMyEmail() })); } catch {}
                 }
                 ws.close();
                 wsRef.current = null;
@@ -157,7 +157,7 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
             setConnected(false);
             joinedRef.current = false;
         };
-    }, [connectWs, fetchContacts]);
+    }, [connectWs, fetchContacts, getMyEmail]);
 
     const joinChat = useCallback((recipientEmail: string) => {
         const ws = wsRef.current;
@@ -206,11 +206,13 @@ export function AdminChatProvider({ children }: { children: React.ReactNode }) {
         }));
     }, []);
 
+    const value = useMemo<AdminChatContextType>(() => ({
+        connected, contacts, currentChat, messages,
+        joinChat, leaveChat, sendMessage, getMyEmail,
+    }), [connected, contacts, currentChat, messages, joinChat, leaveChat, sendMessage, getMyEmail]);
+
     return (
-        <AdminChatContext.Provider value={{
-            connected, contacts, currentChat, messages,
-            joinChat, leaveChat, sendMessage, getMyEmail: getEmailFromToken,
-        }}>
+        <AdminChatContext.Provider value={value}>
             {children}
         </AdminChatContext.Provider>
     );

@@ -18,39 +18,26 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useNavigate } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import { useDialogs } from '../hooks/useDialogs/useDialogs';
 import useNotifications from '../hooks/useNotifications/useNotifications';
-import { AccionesCollection } from '../store/actions/collection';
 import {
-    listaCollectionsSelector,
-    obtenerCollectionsEnProgresoSelector,
-    errorObtenerCollectionsSelector,
-} from '../store/selectors/collection';
+    useGetCollectionsQuery,
+    useDeleteCollectionMutation,
+} from '../store/adminApi';
 import PageContainer from './PageContainer';
 import type { Collection } from '../models/Collection';
 
 export default function CollectionList() {
     const navigate = useNavigate();
-    const dispatch = useDispatch<any>();
     const dialogs = useDialogs();
     const notifications = useNotifications();
 
-    const collections = useSelector(listaCollectionsSelector);
-    const isLoading = useSelector(obtenerCollectionsEnProgresoSelector);
-    const error = useSelector(errorObtenerCollectionsSelector);
-
-    const loadData = React.useCallback(() => {
-        dispatch(AccionesCollection.obtenerCollections());
-    }, [dispatch]);
-
-    React.useEffect(() => {
-        loadData();
-    }, [loadData]);
+    const { data: collections, isLoading, isFetching, error, refetch } = useGetCollectionsQuery();
+    const [deleteCollection] = useDeleteCollectionMutation();
 
     const handleRefresh = React.useCallback(() => {
-        if (!isLoading) loadData();
-    }, [isLoading, loadData]);
+        if (!isFetching) refetch();
+    }, [isFetching, refetch]);
 
     const handleCreateClick = React.useCallback(() => {
         navigate('/collections/new');
@@ -76,12 +63,11 @@ export default function CollectionList() {
             );
             if (confirmed) {
                 try {
-                    await dispatch(AccionesCollection.borrarCollection(collection.id));
+                    await deleteCollection(collection.id).unwrap();
                     notifications.show('Colección eliminada exitosamente.', {
                         severity: 'success',
                         autoHideDuration: 3000,
                     });
-                    loadData();
                 } catch (deleteError) {
                     notifications.show(
                         extractErrorMessage(deleteError),
@@ -90,7 +76,7 @@ export default function CollectionList() {
                 }
             }
         },
-        [dialogs, notifications, loadData, dispatch],
+        [dialogs, notifications, deleteCollection],
     );
 
     const columns = React.useMemo<GridColDef[]>(
@@ -163,12 +149,12 @@ export default function CollectionList() {
         >
             <Box sx={{ flex: 1, width: '100%' }}>
                 {error ? (
-                    <Alert severity="error">{error.message}</Alert>
+                    <Alert severity="error">{extractErrorMessage(error)}</Alert>
                 ) : (
                     <DataGrid
                         rows={collections || []}
                         columns={columns}
-                        loading={isLoading}
+                        loading={isLoading || isFetching}
                         disableRowSelectionOnClick
                         pageSizeOptions={[10, 25, 50]}
                         initialState={{

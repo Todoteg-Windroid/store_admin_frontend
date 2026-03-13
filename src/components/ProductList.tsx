@@ -22,18 +22,14 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ImageIcon from '@mui/icons-material/Image';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import { useDialogs } from '../hooks/useDialogs/useDialogs';
 import useNotifications from '../hooks/useNotifications/useNotifications';
-import { AccionesProduct } from '../store/actions/product';
 import {
-  listaProductosSelector,
-  obtenerProductosEnProgresoSelector,
-  errorObtenerProductosSelector,
-  totalElementosProductosSelector,
-} from '../store/selectors/product';
+  useGetProductsQuery,
+  useDeleteProductMutation,
+} from '../store/adminApi';
 import PageContainer from './PageContainer';
-import {type Product} from '../models/Product';
+import { type Product } from '../models/Product';
 
 const INITIAL_PAGE_SIZE = 10;
 
@@ -41,16 +37,9 @@ export default function ProductList() {
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
 
   const dialogs = useDialogs();
   const notifications = useNotifications();
-
-  // Selectores de Redux
-  const products = useSelector(listaProductosSelector);
-  const isLoading = useSelector(obtenerProductosEnProgresoSelector);
-  const error = useSelector(errorObtenerProductosSelector);
-  const totalElements = useSelector(totalElementosProductosSelector);
 
   const [paginationModel, setPaginationModel] = React.useState<GridPaginationModel>({
     page: searchParams.get('page') ? Number(searchParams.get('page')) : 0,
@@ -60,22 +49,25 @@ export default function ProductList() {
   });
 
   const [filterModel, setFilterModel] = React.useState<GridFilterModel>(
-      searchParams.get('filter')
-        ? JSON.parse(searchParams.get('filter') ?? '')
-        : { items: [] },
-    );
+    searchParams.get('filter')
+      ? JSON.parse(searchParams.get('filter') ?? '')
+      : { items: [] },
+  );
 
   const searchTerm = React.useMemo(() => {
     return filterModel.quickFilterValues?.join(' ') || '';
   }, [filterModel]);
 
-  const loadData = React.useCallback(() => {
-    dispatch(AccionesProduct.obtenerProductos(paginationModel.page, paginationModel.pageSize, searchTerm));
-  }, [dispatch, paginationModel.page, paginationModel.pageSize, searchTerm]);
+  const { data, isLoading, isFetching, error, refetch } = useGetProductsQuery({
+    page: paginationModel.page,
+    pageSize: paginationModel.pageSize,
+    search: searchTerm || undefined,
+  });
 
-  React.useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const [deleteProduct] = useDeleteProductMutation();
+
+  const products = data?.content ?? [];
+  const totalElements = data?.totalElements ?? 0;
 
   const handlePaginationModelChange = React.useCallback(
     (model: GridPaginationModel) => {
@@ -100,13 +92,12 @@ export default function ProductList() {
         model.items.length > 0 ||
         (model.quickFilterValues && model.quickFilterValues.length > 0)
       ) {
-        searchParams.set('search', (model.quickFilterValues ?? []).join(", "));
+        searchParams.set('search', (model.quickFilterValues ?? []).join(', '));
       } else {
         searchParams.delete('search');
       }
 
       const newSearchParamsString = searchParams.toString();
-
       navigate(
         `${pathname}${newSearchParamsString ? '?' : ''}${newSearchParamsString}`,
       );
@@ -115,10 +106,10 @@ export default function ProductList() {
   );
 
   const handleRefresh = React.useCallback(() => {
-    if (!isLoading) {
-      loadData();
+    if (!isFetching) {
+      refetch();
     }
-  }, [isLoading, loadData]);
+  }, [isFetching, refetch]);
 
   const handleRowClick = React.useCallback<GridEventListener<'rowClick'>>(
     ({ row }) => {
@@ -159,25 +150,21 @@ export default function ProductList() {
 
       if (confirmed) {
         try {
-          await dispatch(AccionesProduct.borrarProducto(product.id));
+          await deleteProduct(product.id).unwrap();
 
           notifications.show('Producto eliminado exitosamente.', {
             severity: 'success',
             autoHideDuration: 3000,
           });
-          loadData();
         } catch (deleteError) {
-          notifications.show(
-            extractErrorMessage(deleteError),
-            {
-              severity: 'error',
-              autoHideDuration: 3000,
-            },
-          );
+          notifications.show(extractErrorMessage(deleteError), {
+            severity: 'error',
+            autoHideDuration: 3000,
+          });
         }
       }
     },
-    [dialogs, notifications, loadData, dispatch],
+    [dialogs, notifications, deleteProduct],
   );
 
   const initialState = React.useMemo(
@@ -191,16 +178,16 @@ export default function ProductList() {
     () => [
       { field: 'id', headerName: 'ID', width: 80 },
       { field: 'title', headerName: 'Título', width: 200 },
-      { 
-        field: 'price', 
-        headerName: 'Precio', 
+      {
+        field: 'price',
+        headerName: 'Precio',
         type: 'number',
         width: 120,
         valueFormatter: (value) => `$${value}`,
       },
-      { 
-        field: 'stock', 
-        headerName: 'Stock', 
+      {
+        field: 'stock',
+        headerName: 'Stock',
         type: 'number',
         width: 100,
       },
@@ -308,12 +295,12 @@ export default function ProductList() {
       <Box sx={{ flex: 1, width: '100%' }}>
         {error ? (
           <Box sx={{ flexGrow: 1 }}>
-            <Alert severity="error">{error.message}</Alert>
+            <Alert severity="error">{extractErrorMessage(error)}</Alert>
           </Box>
         ) : (
           <DataGrid
-            rows={products || []}
-            rowCount={totalElements || 0}
+            rows={products}
+            rowCount={totalElements}
             columns={columns}
             pagination
             sortingMode="client"
@@ -325,7 +312,7 @@ export default function ProductList() {
             onFilterModelChange={handleFilterModelChange}
             disableRowSelectionOnClick
             onRowClick={handleRowClick}
-            loading={isLoading}
+            loading={isLoading || isFetching}
             initialState={initialState}
             showToolbar
             pageSizeOptions={[5, INITIAL_PAGE_SIZE, 25, 50]}

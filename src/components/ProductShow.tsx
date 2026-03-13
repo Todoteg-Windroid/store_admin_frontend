@@ -17,42 +17,27 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ImageIcon from '@mui/icons-material/Image';
 import { useNavigate, useParams } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import { useDialogs } from '../hooks/useDialogs/useDialogs';
 import useNotifications from '../hooks/useNotifications/useNotifications';
-import { AccionesProduct } from '../store/actions/product';
 import {
-  productoActualSelector,
-  obtenerProductoEnProgresoSelector,
-  errorObtenerProductoSelector,
-} from '../store/selectors/product';
+  useGetProductByIdQuery,
+  useDeleteProductMutation,
+} from '../store/adminApi';
 import PageContainer from './PageContainer';
 
 export default function ProductShow() {
   const { productId } = useParams();
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
 
   const dialogs = useDialogs();
   const notifications = useNotifications();
 
-  const product = useSelector(productoActualSelector);
-  const isLoading = useSelector(obtenerProductoEnProgresoSelector);
-  const error = useSelector(errorObtenerProductoSelector);
+  const { data: product, isLoading, error } = useGetProductByIdQuery(
+    Number(productId),
+    { skip: !productId },
+  );
 
-  const loadData = React.useCallback(async () => {
-    if (productId) {
-      await dispatch(AccionesProduct.obtenerProductoPorId(Number(productId)));
-    }
-  }, [productId, dispatch]);
-
-  React.useEffect(() => {
-    loadData();
-
-    return () => {
-      dispatch(AccionesProduct.limpiarProductoActual());
-    };
-  }, [loadData, dispatch]);
+  const [deleteProduct] = useDeleteProductMutation();
 
   const handleProductEdit = React.useCallback(() => {
     navigate(`/products/${productId}/edit`);
@@ -77,7 +62,7 @@ export default function ProductShow() {
 
     if (confirmed) {
       try {
-        await dispatch(AccionesProduct.borrarProducto(Number(productId)));
+        await deleteProduct(Number(productId)).unwrap();
         navigate('/products');
         notifications.show('Producto eliminado exitosamente.', {
           severity: 'success',
@@ -90,7 +75,7 @@ export default function ProductShow() {
         });
       }
     }
-  }, [product, dialogs, productId, navigate, notifications, dispatch]);
+  }, [product, dialogs, productId, navigate, notifications, deleteProduct]);
 
   const handleBack = React.useCallback(() => {
     navigate('/products');
@@ -98,7 +83,6 @@ export default function ProductShow() {
 
   const pageTitle = `Producto ${productId}`;
 
-  // Conditional rendering directo — sin useMemo sobre JSX
   const renderContent = () => {
     if (isLoading) {
       return (
@@ -121,7 +105,7 @@ export default function ProductShow() {
     if (error) {
       return (
         <Box sx={{ flexGrow: 1 }}>
-          <Alert severity="error">{error.message}</Alert>
+          <Alert severity="error">{extractErrorMessage(error)}</Alert>
         </Box>
       );
     }

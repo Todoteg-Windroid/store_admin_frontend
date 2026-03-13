@@ -38,14 +38,9 @@ export interface OrderDetailDTO {
 
 export interface PaginaOrder {
     content: OrderSummaryDTO[];
-    pageable: any;
-    last: boolean;
+    pageNumber: number;
+    pageSize: number;
     totalElements: number;
     totalPages: number;
-    size: number;
-    number: number;
-    sort: any;
-    first: boolean;
-    numberOfElements: number;
-    empty: boolean;
+    last: boolean;
 }

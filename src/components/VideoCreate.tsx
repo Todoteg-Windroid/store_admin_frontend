@@ -1,10 +1,8 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
 import { extractErrorMessage } from '../utils/errorUtils';
-import { AccionesVideo } from '../store/actions/video';
-import { productosParaVideosSelector } from '../store/selectors/video';
+import { useCreateVideoMutation, useGetProductsQuery } from '../store/adminApi';
 import VideoForm, { type FormFieldValue, type VideoFormState } from './VideoForm';
 import PageContainer from './PageContainer';
 import type { CreateVideoRequest } from '../models/VideoReel';
@@ -32,14 +30,11 @@ const validateVideo = (values: Partial<CreateVideoRequest>) => {
 
 export default function VideoCreate() {
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
   const notifications = useNotifications();
+  const [createVideo] = useCreateVideoMutation();
 
-  const products = useSelector(productosParaVideosSelector) || [];
-
-  React.useEffect(() => {
-    dispatch(AccionesVideo.obtenerProductosParaVideos());
-  }, [dispatch]);
+  const { data: productsPage } = useGetProductsQuery({ page: 0, pageSize: 100 });
+  const products = productsPage?.content ?? [];
 
   const [formState, setFormState] = React.useState<VideoFormState>(() => ({
     values: INITIAL_FORM_VALUES,
@@ -72,7 +67,7 @@ export default function VideoCreate() {
     }
 
     try {
-      await dispatch(AccionesVideo.crearVideo(formState.values as CreateVideoRequest));
+      await createVideo(formState.values as CreateVideoRequest).unwrap();
       notifications.show('Video creado exitosamente.', {
         severity: 'success',
         autoHideDuration: 3000,
@@ -84,7 +79,7 @@ export default function VideoCreate() {
         { severity: 'error', autoHideDuration: 3000 },
       );
     }
-  }, [formState.values, navigate, notifications, dispatch]);
+  }, [formState.values, navigate, notifications, createVideo]);
 
   return (
     <PageContainer

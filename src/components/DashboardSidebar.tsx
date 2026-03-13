@@ -193,8 +193,8 @@ export default function DashboardSidebar({
               title="Atributos"
               icon={<BarChartIcon />}
               href="/tags"
-              selected={['/tags', '/variants'].some(p => matchPath(`${p}*`, pathname))}
-              defaultExpanded={['/tags', '/variants'].some(p => matchPath(`${p}*`, pathname))}
+              selected={['/tags', '/variants'].some(p => matchPath(`${p}/*`, pathname))}
+              defaultExpanded={['/tags', '/variants'].some(p => matchPath(`${p}/*`, pathname))}
               expanded={expandedItemIds.includes('catalog-attrs')}
               nestedNavigation={
                 <List
@@ -270,6 +270,7 @@ export default function DashboardSidebar({
 
   return (
     <DashboardSidebarContext.Provider value={sidebarContextValue}>
+      {/* Temporary drawer (phone): always in DOM for open/close animation */}
       <Drawer
         container={container}
         variant="temporary"
@@ -289,28 +290,28 @@ export default function DashboardSidebar({
       >
         {getDrawerContent('phone')}
       </Drawer>
-      <Drawer
-        variant="permanent"
-        sx={{
-          display: {
-            xs: 'none',
-            sm: disableCollapsibleSidebar ? 'none' : 'block',
-            md: 'none',
-          },
-          ...getDrawerSharedSx(false),
-        }}
-      >
-        {getDrawerContent('tablet')}
-      </Drawer>
-      <Drawer
-        variant="permanent"
-        sx={{
-          display: { xs: 'none', md: 'block' },
-          ...getDrawerSharedSx(false),
-        }}
-      >
-        {getDrawerContent('desktop')}
-      </Drawer>
+      {/* Permanent mini drawer (tablet): only mount when sm ≤ viewport < md */}
+      {isOverSmViewport && !isOverMdViewport && !disableCollapsibleSidebar && (
+        <Drawer
+          variant="permanent"
+          sx={{
+            ...getDrawerSharedSx(false),
+          }}
+        >
+          {getDrawerContent('tablet')}
+        </Drawer>
+      )}
+      {/* Permanent full drawer (desktop): only mount when viewport ≥ md */}
+      {isOverMdViewport && (
+        <Drawer
+          variant="permanent"
+          sx={{
+            ...getDrawerSharedSx(false),
+          }}
+        >
+          {getDrawerContent('desktop')}
+        </Drawer>
+      )}
     </DashboardSidebarContext.Provider>
   );
 }

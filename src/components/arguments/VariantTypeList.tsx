@@ -22,33 +22,28 @@ import {
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import AddIcon from '@mui/icons-material/Add';
-import { useDispatch, useSelector } from 'react-redux';
 import useNotifications from '../../hooks/useNotifications/useNotifications';
 import { extractErrorMessage } from '../../utils/errorUtils';
-import { AccionesVariant } from '../../store/actions/variant';
 import {
-  listaVariantesSelector,
-  obtenerVariantesEnProgresoSelector,
-  crearVarianteEnProgresoSelector,
-} from '../../store/selectors/variant';
+  useGetVariantsQuery,
+  useCreateVariantMutation,
+  useUpdateVariantMutation,
+  useDeleteVariantMutation,
+} from '../../store/adminApi';
 import PageContainer from '../PageContainer';
 
 export default function VariantTypeList() {
-  const dispatch = useDispatch<any>();
   const notifications = useNotifications();
 
-  const variantes = useSelector(listaVariantesSelector);
-  const isLoading = useSelector(obtenerVariantesEnProgresoSelector);
-  const isCreating = useSelector(crearVarianteEnProgresoSelector);
+  const { data: variantes = [], isLoading } = useGetVariantsQuery();
+  const [createVariant, { isLoading: isCreating }] = useCreateVariantMutation();
+  const [updateVariant, { isLoading: isUpdating }] = useUpdateVariantMutation();
+  const [deleteVariant] = useDeleteVariantMutation();
 
   const [open, setOpen] = React.useState(false);
   const [name, setName] = React.useState('');
   const [type, setType] = React.useState('button');
   const [options, setOptions] = React.useState<{id?: number, value: string, metaValue: string}[]>([{ value: '', metaValue: '' }]);
-
-  React.useEffect(() => {
-    dispatch(AccionesVariant.obtenerVariantes());
-  }, [dispatch]);
 
   const [editId, setEditId] = React.useState<number | null>(null);
 
@@ -90,7 +85,7 @@ export default function VariantTypeList() {
       notifications.show('El nombre es requerido', { severity: 'error' });
       return;
     }
-    
+
     const validOptions = options.filter(o => o.value.trim() !== '');
     if (validOptions.length === 0) {
       notifications.show('Añade al menos una opción válida', { severity: 'error' });
@@ -99,28 +94,28 @@ export default function VariantTypeList() {
 
     try {
       if (editId) {
-        await dispatch(AccionesVariant.actualizarVariante(editId, { name, type, options: validOptions }));
+        await updateVariant({ id: editId, body: { name, type, options: validOptions } }).unwrap();
         notifications.show('Tipo de variante actualizado con éxito', { severity: 'success' });
       } else {
-        await dispatch(AccionesVariant.crearVariante({ name, type, options: validOptions }));
+        await createVariant({ name, type, options: validOptions }).unwrap();
         notifications.show('Tipo de variante creado con éxito', { severity: 'success' });
       }
       handleClose();
     } catch (error) {
       notifications.show(extractErrorMessage(error), { severity: 'error' });
     }
-  }, [name, options, editId, type, dispatch, notifications, handleClose]);
+  }, [name, options, editId, type, createVariant, updateVariant, notifications, handleClose]);
 
   const handleDelete = React.useCallback(async (id: number) => {
     if (window.confirm('¿Seguro que deseas eliminar este tipo de variante? Esta acción no se puede deshacer.')) {
       try {
-        await dispatch(AccionesVariant.eliminarVariante(id));
+        await deleteVariant(id).unwrap();
         notifications.show('Variante eliminada', { severity: 'success' });
       } catch (error) {
         notifications.show(extractErrorMessage(error), { severity: 'error' });
       }
     }
-  }, [dispatch, notifications]);
+  }, [deleteVariant, notifications]);
 
   return (
     <PageContainer
@@ -150,10 +145,10 @@ export default function VariantTypeList() {
                 </Box>
                 <Box display="flex" gap={1} flexWrap="wrap">
                   {variant.options.map(opt => (
-                    <Chip 
-                      key={opt.id} 
-                      label={opt.value} 
-                      variant="outlined" 
+                    <Chip
+                      key={opt.id}
+                      label={opt.value}
+                      variant="outlined"
                       icon={opt.metaValue ? <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: opt.metaValue, ml: 1, border: 1, borderColor: 'divider' }} /> : undefined}
                     />
                   ))}
@@ -168,12 +163,12 @@ export default function VariantTypeList() {
         <DialogTitle>{editId ? 'Editar Tipo de Variante' : 'Crear Tipo de Variante'}</DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-            <TextField 
-              label="Nombre del Tipo (Ej: Almacenamiento, Modelo, Color)" 
-              value={name} 
-              onChange={e => setName(e.target.value)} 
-              fullWidth 
-              required 
+            <TextField
+              label="Nombre del Tipo (Ej: Almacenamiento, Modelo, Color)"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              fullWidth
+              required
             />
 
             <FormControl fullWidth>
@@ -184,24 +179,24 @@ export default function VariantTypeList() {
                 <MenuItem value="select">Lista desplegable</MenuItem>
               </Select>
             </FormControl>
-            
+
             <Typography variant="subtitle2" sx={{ mt: 2 }}>Opciones Disponibles:</Typography>
             {options.map((opt, index) => (
               <Box key={index} sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                <TextField 
-                  label={`Opción ${index + 1}`} 
-                  size="small" 
-                  value={opt.value} 
-                  onChange={e => handleOptionChange(index, 'value', e.target.value)} 
-                  fullWidth 
-                  required 
+                <TextField
+                  label={`Opción ${index + 1}`}
+                  size="small"
+                  value={opt.value}
+                  onChange={e => handleOptionChange(index, 'value', e.target.value)}
+                  fullWidth
+                  required
                 />
                 {type === 'color' && (
-                  <TextField 
-                    label="Código Hex" 
-                    size="small" 
-                    value={opt.metaValue} 
-                    onChange={e => handleOptionChange(index, 'metaValue', e.target.value)} 
+                  <TextField
+                    label="Código Hex"
+                    size="small"
+                    value={opt.metaValue}
+                    onChange={e => handleOptionChange(index, 'metaValue', e.target.value)}
                     placeholder="#FF0000"
                     sx={{ width: 150 }}
                     slotProps={{ input: { startAdornment: opt.metaValue ? <Box sx={{ width: 16, height: 16, borderRadius: '50%', bgcolor: opt.metaValue, mr: 1, border: 1, borderColor: 'divider', flexShrink: 0 }} /> : null } }}
@@ -219,8 +214,8 @@ export default function VariantTypeList() {
         </DialogContent>
         <DialogActions>
           <Button onClick={handleClose}>Cancelar</Button>
-          <Button onClick={handleSubmit} variant="contained" disabled={isCreating}>
-            {isCreating ? 'Guardando...' : 'Guardar'}
+          <Button onClick={handleSubmit} variant="contained" disabled={isCreating || isUpdating}>
+            {(isCreating || isUpdating) ? 'Guardando...' : 'Guardar'}
           </Button>
         </DialogActions>
       </Dialog>

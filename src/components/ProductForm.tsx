@@ -167,18 +167,6 @@ const VariantBuilder = React.memo(({ initialVariants, variantTypes, productImage
     onChange(newVariants);
   };
 
-  // Summary chip for a variant row
-  const getVariantLabel = (v: ProductVariantRequestDTO): string => {
-    if (!v.optionIds?.length) return 'Sin opciones';
-    return v.optionIds.map(id => {
-      for (const vt of variantTypes) {
-        const opt = vt.options.find(o => o.id === id);
-        if (opt) return opt.value;
-      }
-      return `#${id}`;
-    }).join(' / ');
-  };
-
   return (
     <Paper variant="outlined" sx={{ p: 2, width: '100%', overflowX: 'auto' }}>
       {/* Type selector */}

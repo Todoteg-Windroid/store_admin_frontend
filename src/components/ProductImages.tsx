@@ -14,93 +14,75 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ImageIcon from '@mui/icons-material/Image';
 import { useNavigate, useParams } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import { useDialogs } from '../hooks/useDialogs/useDialogs';
 import useNotifications from '../hooks/useNotifications/useNotifications';
-import { AccionesProduct } from '../store/actions/product';
 import {
-  productoActualSelector,
-  obtenerProductoEnProgresoSelector,
-  errorObtenerProductoSelector,
-  subirImagenEnProgresoSelector,
-  borrarImagenEnProgresoSelector,
-} from '../store/selectors/product';
+  useGetProductByIdQuery,
+  useUploadProductImageMutation,
+  useDeleteProductImageMutation,
+} from '../store/adminApi';
 import PageContainer from './PageContainer';
 
 export default function ProductImages() {
   const { productId } = useParams();
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
 
   const dialogs = useDialogs();
   const notifications = useNotifications();
 
-  const product = useSelector(productoActualSelector);
-  const isLoadingProduct = useSelector(obtenerProductoEnProgresoSelector);
-  const error = useSelector(errorObtenerProductoSelector);
-  const isUploadingImage = useSelector(subirImagenEnProgresoSelector);
-  const isDeletingImage = useSelector(borrarImagenEnProgresoSelector);
+  const { data: product, isLoading, error } = useGetProductByIdQuery(
+    Number(productId),
+    { skip: !productId },
+  );
+
+  const [uploadProductImage, { isLoading: isUploadingImage }] = useUploadProductImageMutation();
+  const [deleteProductImage, { isLoading: isDeletingImage }] = useDeleteProductImageMutation();
 
   const [imagePreview, setImagePreview] = React.useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const loadData = React.useCallback(async () => {
-    if (productId) {
-      await dispatch(AccionesProduct.obtenerProductoPorId(Number(productId)));
-    }
-  }, [productId, dispatch]);
-
-  React.useEffect(() => {
-    loadData();
-
-    // Cleanup
-    return () => {
-      dispatch(AccionesProduct.limpiarProductoActual());
-      setImagePreview(null);
-    };
-  }, [loadData, dispatch]);
 
   const handleBack = React.useCallback(() => {
     navigate(`/products/${productId}`);
   }, [navigate, productId]);
 
-  const handleImageSelect = React.useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const handleImageSelect = React.useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
 
-    // Validar tipo de archivo
-    if (!file.type.startsWith('image/')) {
-      notifications.show('Por favor selecciona una imagen válida', {
-        severity: 'error',
-        autoHideDuration: 3000,
-      });
-      return;
-    }
+      if (!file.type.startsWith('image/')) {
+        notifications.show('Por favor selecciona una imagen válida', {
+          severity: 'error',
+          autoHideDuration: 3000,
+        });
+        return;
+      }
 
-    // Validar tamaño (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      notifications.show('La imagen no debe superar los 5MB', {
-        severity: 'error',
-        autoHideDuration: 3000,
-      });
-      return;
-    }
+      if (file.size > 5 * 1024 * 1024) {
+        notifications.show('La imagen no debe superar los 5MB', {
+          severity: 'error',
+          autoHideDuration: 3000,
+        });
+        return;
+      }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setImagePreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-  }, [notifications]);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    },
+    [notifications],
+  );
 
   const handleUploadImage = React.useCallback(async () => {
     if (!imagePreview || !productId) return;
 
     try {
-      await dispatch(AccionesProduct.subirImagenProducto({
+      await uploadProductImage({
         productId: Number(productId),
         imageBase64: imagePreview,
-      }));
+      }).unwrap();
 
       notifications.show('Imagen subida exitosamente', {
         severity: 'success',
@@ -111,53 +93,47 @@ export default function ProductImages() {
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
-
-      // Recargar el producto para ver la nueva imagen
-      await loadData();
-    } catch (error) {
-      notifications.show(
-        extractErrorMessage(error),
-        {
-          severity: 'error',
-          autoHideDuration: 3000,
-        },
-      );
+      // RTK Query invalida automáticamente el tag Product/{productId}
+      // → useGetProductByIdQuery se refetchea solo
+    } catch (uploadError) {
+      notifications.show(extractErrorMessage(uploadError), {
+        severity: 'error',
+        autoHideDuration: 3000,
+      });
     }
-  }, [imagePreview, productId, dispatch, notifications, loadData]);
+  }, [imagePreview, productId, uploadProductImage, notifications]);
 
-  const handleDeleteImage = React.useCallback(async (imageId: number) => {
-    const confirmed = await dialogs.confirm(
-      '¿Deseas eliminar esta imagen?',
-      {
+  const handleDeleteImage = React.useCallback(
+    async (imageId: number) => {
+      const confirmed = await dialogs.confirm('¿Deseas eliminar esta imagen?', {
         title: 'Eliminar imagen',
         severity: 'error',
         okText: 'Eliminar',
         cancelText: 'Cancelar',
-      },
-    );
+      });
 
-    if (confirmed) {
-      try {
-        await dispatch(AccionesProduct.borrarImagenProducto(imageId));
+      if (confirmed) {
+        try {
+          await deleteProductImage({
+            imageId,
+            productId: Number(productId),
+          }).unwrap();
 
-        notifications.show('Imagen eliminada exitosamente', {
-          severity: 'success',
-          autoHideDuration: 3000,
-        });
-
-        // Recargar el producto
-        await loadData();
-      } catch (error) {
-        notifications.show(
-          extractErrorMessage(error),
-          {
+          notifications.show('Imagen eliminada exitosamente', {
+            severity: 'success',
+            autoHideDuration: 3000,
+          });
+          // RTK Query invalida automáticamente el tag Product/{productId}
+        } catch (deleteError) {
+          notifications.show(extractErrorMessage(deleteError), {
             severity: 'error',
             autoHideDuration: 3000,
-          },
-        );
+          });
+        }
       }
-    }
-  }, [dialogs, dispatch, notifications, loadData]);
+    },
+    [dialogs, deleteProductImage, notifications, productId],
+  );
 
   const handleCancelPreview = React.useCallback(() => {
     setImagePreview(null);
@@ -167,7 +143,7 @@ export default function ProductImages() {
   }, []);
 
   function renderContent() {
-    if (isLoadingProduct) {
+    if (isLoading) {
       return (
         <Box
           sx={{
@@ -188,7 +164,7 @@ export default function ProductImages() {
     if (error) {
       return (
         <Box sx={{ flexGrow: 1 }}>
-          <Alert severity="error">{error.message}</Alert>
+          <Alert severity="error">{extractErrorMessage(error)}</Alert>
         </Box>
       );
     }
@@ -208,7 +184,7 @@ export default function ProductImages() {
           <Typography variant="h6" gutterBottom>
             Subir Nueva Imagen
           </Typography>
-          
+
           <Box sx={{ mt: 2 }}>
             <input
               ref={fileInputRef}

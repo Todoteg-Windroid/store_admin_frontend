@@ -1,13 +1,11 @@
 import * as React from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
 import { extractErrorMessage } from '../utils/errorUtils';
-import { AccionesCollection } from '../store/actions/collection';
 import {
-    collectionActualSelector,
-    obtenerCollectionEnProgresoSelector,
-} from '../store/selectors/collection';
+    useGetCollectionByIdQuery,
+    useUpdateCollectionMutation,
+} from '../store/adminApi';
 import CollectionForm, {
     type CollectionFormFieldValue,
     type CollectionFormState,
@@ -33,20 +31,13 @@ const validateCollection = (values: CollectionFormValues) => {
 export default function CollectionEdit() {
     const { collectionId } = useParams();
     const navigate = useNavigate();
-    const dispatch = useDispatch<any>();
     const notifications = useNotifications();
 
-    const collection = useSelector(collectionActualSelector);
-    const isLoadingCollection = useSelector(obtenerCollectionEnProgresoSelector);
-
-    React.useEffect(() => {
-        if (collectionId) {
-            dispatch(AccionesCollection.obtenerCollectionPorId(Number(collectionId)));
-        }
-        return () => {
-            dispatch(AccionesCollection.limpiarCollectionActual());
-        };
-    }, [dispatch, collectionId]);
+    const { data: collection, isLoading: isLoadingCollection } = useGetCollectionByIdQuery(
+        Number(collectionId),
+        { skip: !collectionId },
+    );
+    const [updateCollection] = useUpdateCollectionMutation();
 
     const [formState, setFormState] = React.useState<CollectionFormState>({
         values: {
@@ -67,7 +58,6 @@ export default function CollectionEdit() {
 
     React.useEffect(() => {
         if (collection) {
-            // tagNames[] → comma-separated string for the form
             const tagNamesStr = Array.isArray(collection.filters?.tagNames)
                 ? collection.filters.tagNames.join(', ')
                 : '';
@@ -117,12 +107,10 @@ export default function CollectionEdit() {
         }
 
         try {
-            await dispatch(
-                AccionesCollection.actualizarCollection(
-                    Number(collectionId),
-                    formValuesToRequest(formState.values) as CollectionUpdateRequest,
-                ),
-            );
+            await updateCollection({
+                id: Number(collectionId),
+                body: formValuesToRequest(formState.values) as CollectionUpdateRequest,
+            }).unwrap();
             notifications.show('Colección actualizada exitosamente.', {
                 severity: 'success',
                 autoHideDuration: 3000,
@@ -134,7 +122,7 @@ export default function CollectionEdit() {
                 { severity: 'error', autoHideDuration: 3000 },
             );
         }
-    }, [formState.values, collectionId, navigate, notifications, dispatch]);
+    }, [formState.values, collectionId, navigate, notifications, updateCollection]);
 
     if (isLoadingCollection || !collection) {
         return (

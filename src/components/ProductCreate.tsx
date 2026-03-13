@@ -1,19 +1,18 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
 import { extractErrorMessage } from '../utils/errorUtils';
-import { AccionesProduct } from '../store/actions/product';
+import {
+  useCreateProductMutation,
+  useGetTagsQuery,
+  useGetVariantsQuery,
+} from '../store/adminApi';
 import ProductForm, {
   type FormFieldValue,
   type ProductFormState,
 } from './ProductForm';
 import PageContainer from './PageContainer';
 import type { CreateProductRequest } from '../models/Product';
-import { AccionesTag } from '../store/actions/tag';
-import { AccionesVariant } from '../store/actions/variant';
-import { listaTagsSelector } from '../store/selectors/tag';
-import { listaVariantesSelector } from '../store/selectors/variant';
 
 const generateSlug = (title: string): string => {
   return title
@@ -30,10 +29,9 @@ const INITIAL_FORM_VALUES: Partial<ProductFormState['values']> = {
   stock: 0,
   tagIds: [],
   attributes: {},
-  variants: []
+  variants: [],
 };
 
-// Validación simple
 const validateProduct = (values: Partial<CreateProductRequest>) => {
   const errors: Partial<Record<keyof CreateProductRequest, string>> = {};
 
@@ -58,18 +56,11 @@ const validateProduct = (values: Partial<CreateProductRequest>) => {
 
 export default function ProductCreate() {
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
   const notifications = useNotifications();
 
-  // Cargar datos necesarios para el formulario
-  const tags = useSelector(listaTagsSelector) || [];
-  const variantTypes = useSelector(listaVariantesSelector) || [];
-
-React.useEffect(() => {
-    // Cargar tags y variantTypes al montar el componente
-    dispatch(AccionesTag.obtenerTags());
-    dispatch(AccionesVariant.obtenerVariantes());
-  }, [dispatch]);
+  const { data: tags = [] } = useGetTagsQuery();
+  const { data: variantTypes = [] } = useGetVariantsQuery();
+  const [createProduct] = useCreateProductMutation();
 
   const [formState, setFormState] = React.useState<ProductFormState>(() => ({
     values: INITIAL_FORM_VALUES,
@@ -79,29 +70,24 @@ React.useEffect(() => {
   const handleFormFieldChange = React.useCallback(
     (name: keyof ProductFormState['values'], value: FormFieldValue) => {
       setFormState((prevState) => {
-        // Si el campo es 'title', también actualizar el slug automáticamente
         let newValues: Partial<ProductFormState['values']>;
         if (name === 'title' && value) {
-          newValues = { 
-            ...prevState.values, 
+          newValues = {
+            ...prevState.values,
             title: value as string,
-            slug: generateSlug(value as string)
+            slug: generateSlug(value as string),
           };
         } else {
           newValues = { ...prevState.values, [name]: value };
         }
 
-        // Validar los nuevos valores
         const { errors } = validateProduct(newValues as CreateProductRequest);
         const newErrors = {
           ...prevState.errors,
           [name]: errors[name as keyof CreateProductRequest],
         };
 
-        return {
-          values: newValues,
-          errors: newErrors,
-        };
+        return { values: newValues, errors: newErrors };
       });
     },
     [],
@@ -109,23 +95,17 @@ React.useEffect(() => {
 
   const handleFormSubmit = React.useCallback(async () => {
     const { errors, isValid } = validateProduct(formState.values as CreateProductRequest);
-    
+
     if (!isValid) {
-      setFormState((prev) => ({
-        ...prev,
-        errors,
-      }));
+      setFormState((prev) => ({ ...prev, errors }));
       return;
     }
-    
-    setFormState((prev) => ({
-      ...prev,
-      errors: {},
-    }));
+
+    setFormState((prev) => ({ ...prev, errors: {} }));
 
     try {
-      await dispatch(AccionesProduct.crearProducto(formState.values as CreateProductRequest));
-      
+      await createProduct(formState.values as CreateProductRequest).unwrap();
+
       notifications.show('Producto creado exitosamente.', {
         severity: 'success',
         autoHideDuration: 3000,
@@ -133,15 +113,12 @@ React.useEffect(() => {
 
       navigate('/products');
     } catch (createError) {
-      notifications.show(
-        extractErrorMessage(createError),
-        {
-          severity: 'error',
-          autoHideDuration: 3000,
-        },
-      );
+      notifications.show(extractErrorMessage(createError), {
+        severity: 'error',
+        autoHideDuration: 3000,
+      });
     }
-  }, [formState.values, navigate, notifications, dispatch]);
+  }, [formState.values, navigate, notifications, createProduct]);
 
   return (
     <PageContainer

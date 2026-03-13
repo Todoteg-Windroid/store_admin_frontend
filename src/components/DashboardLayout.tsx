@@ -7,9 +7,52 @@ import { Outlet } from 'react-router';
 import DashboardHeader from './DashboardHeader';
 import DashboardSidebar from './DashboardSidebar';
 import SitemarkIcon from './SitemarkIcon';
-import { AdminChatProvider } from '../context/AdminChatContext';
+
+
+/**
+ * Precarga todos los chunks de las páginas del dashboard en background,
+ * inmediatamente después de que el layout se monta (post-login).
+ * Cuando el usuario navega, el chunk ya está en caché del browser → 0ms de espera.
+ */
+function usePrefetchRouteChunks() {
+  React.useEffect(() => {
+    const chunks = [
+      () => import('./ProductList'),
+      () => import('./ProductCreate'),
+      () => import('./ProductShow'),
+      () => import('./ProductEdit'),
+      () => import('./ProductImages'),
+      () => import('./OrderList'),
+      () => import('./OrderShow'),
+      () => import('./UserList'),
+      () => import('./UserShow'),
+      () => import('./VideoList'),
+      () => import('./VideoCreate'),
+      () => import('./VideoEdit'),
+      () => import('./BannerList'),
+      () => import('./BannerCreate'),
+      () => import('./BannerEdit'),
+      () => import('./CollectionList'),
+      () => import('./CollectionCreate'),
+      () => import('./CollectionEdit'),
+      () => import('./arguments/TagList'),
+      () => import('./arguments/VariantTypeList'),
+      () => import('../pages/ChatPage'),
+    ];
+
+    // requestIdleCallback: carga los chunks cuando el browser esté idle,
+    // sin bloquear el render inicial ni la interacción del usuario
+    const id = requestIdleCallback(() => {
+      chunks.forEach((load) => load().catch(() => {}));
+    });
+
+    return () => cancelIdleCallback(id);
+  }, []);
+}
 
 export default function DashboardLayout() {
+  usePrefetchRouteChunks();
+
   const theme = useTheme();
 
   const [isDesktopNavigationExpanded, setIsDesktopNavigationExpanded] =
@@ -48,7 +91,6 @@ export default function DashboardLayout() {
   const layoutRef = React.useRef<HTMLDivElement>(null);
 
   return (
-    <AdminChatProvider>
     <Box
       ref={layoutRef}
       sx={{
@@ -88,10 +130,11 @@ export default function DashboardLayout() {
             overflow: 'auto',
           }}
         >
-          <Outlet />
+          <React.Suspense fallback={null}>
+            <Outlet />
+          </React.Suspense>
         </Box>
       </Box>
     </Box>
-    </AdminChatProvider>
   );
 }

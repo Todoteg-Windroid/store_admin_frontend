@@ -1,9 +1,8 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router';
-import { useDispatch } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
 import { extractErrorMessage } from '../utils/errorUtils';
-import { AccionesBanner } from '../store/actions/banner';
+import { useCreateBannerMutation } from '../store/adminApi';
 import BannerForm, { type FormFieldValue, type BannerFormState } from './BannerForm';
 import PageContainer from './PageContainer';
 import type { CreateBannerRequest } from '../models/EditorialBanner';
@@ -31,8 +30,8 @@ const validateBanner = (values: Partial<CreateBannerRequest>) => {
 
 export default function BannerCreate() {
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
   const notifications = useNotifications();
+  const [createBanner] = useCreateBannerMutation();
 
   const [formState, setFormState] = React.useState<BannerFormState>(() => ({
     values: INITIAL_FORM_VALUES,
@@ -65,7 +64,7 @@ export default function BannerCreate() {
     }
 
     try {
-      await dispatch(AccionesBanner.crearBanner(formState.values as CreateBannerRequest));
+      await createBanner(formState.values as CreateBannerRequest).unwrap();
       notifications.show('Banner creado exitosamente.', {
         severity: 'success',
         autoHideDuration: 3000,
@@ -77,7 +76,7 @@ export default function BannerCreate() {
         { severity: 'error', autoHideDuration: 3000 },
       );
     }
-  }, [formState.values, navigate, notifications, dispatch]);
+  }, [formState.values, navigate, notifications, createBanner]);
 
   return (
     <PageContainer

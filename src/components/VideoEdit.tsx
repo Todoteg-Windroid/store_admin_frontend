@@ -1,14 +1,12 @@
 import * as React from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
 import { extractErrorMessage } from '../utils/errorUtils';
-import { AccionesVideo } from '../store/actions/video';
 import {
-  videoActualSelector,
-  obtenerVideoEnProgresoSelector,
-  productosParaVideosSelector,
-} from '../store/selectors/video';
+  useGetVideoByIdQuery,
+  useUpdateVideoMutation,
+  useGetProductsQuery,
+} from '../store/adminApi';
 import VideoForm, { type FormFieldValue, type VideoFormState } from './VideoForm';
 import PageContainer from './PageContainer';
 import type { UpdateVideoRequest } from '../models/VideoReel';
@@ -32,22 +30,16 @@ const validateVideo = (values: Partial<UpdateVideoRequest & { productId: number 
 export default function VideoEdit() {
   const { videoId } = useParams();
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
   const notifications = useNotifications();
 
-  const video = useSelector(videoActualSelector);
-  const isLoadingVideo = useSelector(obtenerVideoEnProgresoSelector);
-  const products = useSelector(productosParaVideosSelector) || [];
+  const { data: video, isLoading: isLoadingVideo } = useGetVideoByIdQuery(
+    Number(videoId),
+    { skip: !videoId },
+  );
+  const { data: productsPage } = useGetProductsQuery({ page: 0, pageSize: 100 });
+  const products = productsPage?.content ?? [];
 
-  React.useEffect(() => {
-    if (videoId) {
-      dispatch(AccionesVideo.obtenerVideoPorId(Number(videoId)));
-    }
-    dispatch(AccionesVideo.obtenerProductosParaVideos());
-    return () => {
-      dispatch(AccionesVideo.limpiarVideoActual());
-    };
-  }, [dispatch, videoId]);
+  const [updateVideo] = useUpdateVideoMutation();
 
   const [formState, setFormState] = React.useState<VideoFormState>({
     values: {},
@@ -94,9 +86,7 @@ export default function VideoEdit() {
     }
 
     try {
-      await dispatch(
-        AccionesVideo.actualizarVideo(Number(videoId), formState.values as UpdateVideoRequest),
-      );
+      await updateVideo({ id: Number(videoId), body: formState.values as UpdateVideoRequest }).unwrap();
       notifications.show('Video actualizado exitosamente.', {
         severity: 'success',
         autoHideDuration: 3000,
@@ -108,7 +98,7 @@ export default function VideoEdit() {
         { severity: 'error', autoHideDuration: 3000 },
       );
     }
-  }, [formState.values, videoId, navigate, notifications, dispatch]);
+  }, [formState.values, videoId, navigate, notifications, updateVideo]);
 
   if (isLoadingVideo || !video) {
     return (

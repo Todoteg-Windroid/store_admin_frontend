@@ -1,7 +1,5 @@
 import * as React from 'react';
 import CssBaseline from '@mui/material/CssBaseline';
-import CircularProgress from '@mui/material/CircularProgress';
-import Box from '@mui/material/Box';
 import { createHashRouter, Navigate, RouterProvider } from 'react-router';
 import NotificationsProvider from './hooks/useNotifications/NotificationsProvider';
 import DialogsProvider from './hooks/useDialogs/DialogsProvider';
@@ -55,16 +53,8 @@ const UserShow = React.lazy(() => import('./components/UserShow'));
 
 const ChatPage = React.lazy(() => import('./pages/ChatPage'));
 
-// ── Fallback de carga ──────────────────────────────────────────────────────
-function PageLoader() {
-  return (
-    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', py: 8 }}>
-      <CircularProgress />
-    </Box>
-  );
-}
-
 // ── Router ─────────────────────────────────────────────────────────────────
+// El Suspense único vive en DashboardLayout — no se repite por ruta
 const router = createHashRouter([
   {
     path: '/',
@@ -72,60 +62,60 @@ const router = createHashRouter([
   },
   {
     path: '/log-in',
-    element: <React.Suspense fallback={<PageLoader />}><SignIn /></React.Suspense>,
+    element: <React.Suspense><SignIn /></React.Suspense>,
   },
   {
     path: '/sign-up',
-    element: <React.Suspense fallback={<PageLoader />}><SignUp /></React.Suspense>,
+    element: <React.Suspense><SignUp /></React.Suspense>,
   },
   {
     Component: DashboardLayout,
     children: [
       // Employees
-      { path: '/employees',                  element: <React.Suspense fallback={<PageLoader />}><EmployeeList /></React.Suspense> },
-      { path: '/employees/:employeeId',      element: <React.Suspense fallback={<PageLoader />}><EmployeeShow /></React.Suspense> },
-      { path: '/employees/new',              element: <React.Suspense fallback={<PageLoader />}><EmployeeCreate /></React.Suspense> },
-      { path: '/employees/:employeeId/edit', element: <React.Suspense fallback={<PageLoader />}><EmployeeEdit /></React.Suspense> },
+      { path: '/employees',                  element: <EmployeeList /> },
+      { path: '/employees/:employeeId',      element: <EmployeeShow /> },
+      { path: '/employees/new',              element: <EmployeeCreate /> },
+      { path: '/employees/:employeeId/edit', element: <EmployeeEdit /> },
 
       // Products
-      { path: '/products',                       element: <React.Suspense fallback={<PageLoader />}><ProductList /></React.Suspense> },
-      { path: '/products/new',                   element: <React.Suspense fallback={<PageLoader />}><ProductCreate /></React.Suspense> },
-      { path: '/products/:productId',            element: <React.Suspense fallback={<PageLoader />}><ProductShow /></React.Suspense> },
-      { path: '/products/:productId/edit',       element: <React.Suspense fallback={<PageLoader />}><ProductEdit /></React.Suspense> },
-      { path: '/products/:productId/images',     element: <React.Suspense fallback={<PageLoader />}><ProductImages /></React.Suspense> },
+      { path: '/products',                       element: <ProductList /> },
+      { path: '/products/new',                   element: <ProductCreate /> },
+      { path: '/products/:productId',            element: <ProductShow /> },
+      { path: '/products/:productId/edit',       element: <ProductEdit /> },
+      { path: '/products/:productId/images',     element: <ProductImages /> },
 
       // Catalog arguments
-      { path: '/tags',     element: <React.Suspense fallback={<PageLoader />}><TagList /></React.Suspense> },
-      { path: '/variants', element: <React.Suspense fallback={<PageLoader />}><VariantTypeList /></React.Suspense> },
+      { path: '/tags',     element: <TagList /> },
+      { path: '/variants', element: <VariantTypeList /> },
 
       // Videos
-      { path: '/videos',              element: <React.Suspense fallback={<PageLoader />}><VideoList /></React.Suspense> },
-      { path: '/videos/new',          element: <React.Suspense fallback={<PageLoader />}><VideoCreate /></React.Suspense> },
-      { path: '/videos/:videoId/edit',element: <React.Suspense fallback={<PageLoader />}><VideoEdit /></React.Suspense> },
+      { path: '/videos',               element: <VideoList /> },
+      { path: '/videos/new',           element: <VideoCreate /> },
+      { path: '/videos/:videoId/edit', element: <VideoEdit /> },
 
       // Banners
-      { path: '/banners',               element: <React.Suspense fallback={<PageLoader />}><BannerList /></React.Suspense> },
-      { path: '/banners/new',           element: <React.Suspense fallback={<PageLoader />}><BannerCreate /></React.Suspense> },
-      { path: '/banners/:bannerId/edit',element: <React.Suspense fallback={<PageLoader />}><BannerEdit /></React.Suspense> },
+      { path: '/banners',                element: <BannerList /> },
+      { path: '/banners/new',            element: <BannerCreate /> },
+      { path: '/banners/:bannerId/edit', element: <BannerEdit /> },
 
       // Collections
-      { path: '/collections',                   element: <React.Suspense fallback={<PageLoader />}><CollectionList /></React.Suspense> },
-      { path: '/collections/new',               element: <React.Suspense fallback={<PageLoader />}><CollectionCreate /></React.Suspense> },
-      { path: '/collections/:collectionId/edit',element: <React.Suspense fallback={<PageLoader />}><CollectionEdit /></React.Suspense> },
+      { path: '/collections',                    element: <CollectionList /> },
+      { path: '/collections/new',                element: <CollectionCreate /> },
+      { path: '/collections/:collectionId/edit', element: <CollectionEdit /> },
 
       // Orders
-      { path: '/orders',          element: <React.Suspense fallback={<PageLoader />}><OrderList /></React.Suspense> },
-      { path: '/orders/:orderId', element: <React.Suspense fallback={<PageLoader />}><OrderShow /></React.Suspense> },
+      { path: '/orders',          element: <OrderList /> },
+      { path: '/orders/:orderId', element: <OrderShow /> },
 
       // Users
-      { path: '/users',          element: <React.Suspense fallback={<PageLoader />}><UserList /></React.Suspense> },
-      { path: '/users/:userId',  element: <React.Suspense fallback={<PageLoader />}><UserShow /></React.Suspense> },
+      { path: '/users',         element: <UserList /> },
+      { path: '/users/:userId', element: <UserShow /> },
 
       // Chat
-      { path: '/chat', element: <React.Suspense fallback={<PageLoader />}><ChatPage /></React.Suspense> },
+      { path: '/chat', element: <ChatPage /> },
 
       // Fallback
-      { path: '*', element: <React.Suspense fallback={<PageLoader />}><OrderList /></React.Suspense> },
+      { path: '*', element: <OrderList /> },
     ],
   },
 ]);

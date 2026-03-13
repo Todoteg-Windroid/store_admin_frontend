@@ -1,13 +1,11 @@
 import * as React from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
 import { extractErrorMessage } from '../utils/errorUtils';
-import { AccionesBanner } from '../store/actions/banner';
 import {
-  bannerActualSelector,
-  obtenerBannerEnProgresoSelector,
-} from '../store/selectors/banner';
+  useGetBannerByIdQuery,
+  useUpdateBannerMutation,
+} from '../store/adminApi';
 import BannerForm, { type FormFieldValue, type BannerFormState } from './BannerForm';
 import PageContainer from './PageContainer';
 import type { UpdateBannerRequest } from '../models/EditorialBanner';
@@ -28,20 +26,13 @@ const validateBanner = (values: Partial<UpdateBannerRequest>) => {
 export default function BannerEdit() {
   const { bannerId } = useParams();
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
   const notifications = useNotifications();
 
-  const banner = useSelector(bannerActualSelector);
-  const isLoadingBanner = useSelector(obtenerBannerEnProgresoSelector);
-
-  React.useEffect(() => {
-    if (bannerId) {
-      dispatch(AccionesBanner.obtenerBannerPorId(Number(bannerId)));
-    }
-    return () => {
-      dispatch(AccionesBanner.limpiarBannerActual());
-    };
-  }, [dispatch, bannerId]);
+  const { data: banner, isLoading: isLoadingBanner } = useGetBannerByIdQuery(
+    Number(bannerId),
+    { skip: !bannerId },
+  );
+  const [updateBanner] = useUpdateBannerMutation();
 
   const [formState, setFormState] = React.useState<BannerFormState>({
     values: {},
@@ -91,9 +82,7 @@ export default function BannerEdit() {
     }
 
     try {
-      await dispatch(
-        AccionesBanner.actualizarBanner(Number(bannerId), formState.values as UpdateBannerRequest),
-      );
+      await updateBanner({ id: Number(bannerId), body: formState.values as UpdateBannerRequest }).unwrap();
       notifications.show('Banner actualizado exitosamente.', {
         severity: 'success',
         autoHideDuration: 3000,
@@ -105,7 +94,7 @@ export default function BannerEdit() {
         { severity: 'error', autoHideDuration: 3000 },
       );
     }
-  }, [formState.values, bannerId, navigate, notifications, dispatch]);
+  }, [formState.values, bannerId, navigate, notifications, updateBanner]);
 
   if (isLoadingBanner || !banner) {
     return (

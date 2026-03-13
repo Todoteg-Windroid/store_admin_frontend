@@ -19,39 +19,26 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { useNavigate } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import { useDialogs } from '../hooks/useDialogs/useDialogs';
 import useNotifications from '../hooks/useNotifications/useNotifications';
-import { AccionesVideo } from '../store/actions/video';
 import {
-  listaVideosSelector,
-  obtenerVideosEnProgresoSelector,
-  errorObtenerVideosSelector,
-} from '../store/selectors/video';
+  useGetVideosQuery,
+  useDeleteVideoMutation,
+} from '../store/adminApi';
 import PageContainer from './PageContainer';
 import type { VideoReel } from '../models/VideoReel';
 
 export default function VideoList() {
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
   const dialogs = useDialogs();
   const notifications = useNotifications();
 
-  const videos = useSelector(listaVideosSelector);
-  const isLoading = useSelector(obtenerVideosEnProgresoSelector);
-  const error = useSelector(errorObtenerVideosSelector);
-
-  const loadData = React.useCallback(() => {
-    dispatch(AccionesVideo.obtenerVideos());
-  }, [dispatch]);
-
-  React.useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const { data: videos, isLoading, isFetching, error, refetch } = useGetVideosQuery();
+  const [deleteVideo] = useDeleteVideoMutation();
 
   const handleRefresh = React.useCallback(() => {
-    if (!isLoading) loadData();
-  }, [isLoading, loadData]);
+    if (!isFetching) refetch();
+  }, [isFetching, refetch]);
 
   const handleCreateClick = React.useCallback(() => {
     navigate('/videos/new');
@@ -77,12 +64,11 @@ export default function VideoList() {
       );
       if (confirmed) {
         try {
-          await dispatch(AccionesVideo.borrarVideo(video.id));
+          await deleteVideo(video.id).unwrap();
           notifications.show('Video eliminado exitosamente.', {
             severity: 'success',
             autoHideDuration: 3000,
           });
-          loadData();
         } catch (deleteError) {
           notifications.show(
             extractErrorMessage(deleteError),
@@ -91,7 +77,7 @@ export default function VideoList() {
         }
       }
     },
-    [dialogs, notifications, loadData, dispatch],
+    [dialogs, notifications, deleteVideo],
   );
 
   const columns = React.useMemo<GridColDef[]>(
@@ -190,12 +176,12 @@ export default function VideoList() {
     >
       <Box sx={{ flex: 1, width: '100%' }}>
         {error ? (
-          <Alert severity="error">{error.message}</Alert>
+          <Alert severity="error">{extractErrorMessage(error)}</Alert>
         ) : (
           <DataGrid
             rows={videos || []}
             columns={columns}
-            loading={isLoading}
+            loading={isLoading || isFetching}
             disableRowSelectionOnClick
             pageSizeOptions={[10, 25, 50]}
             initialState={{

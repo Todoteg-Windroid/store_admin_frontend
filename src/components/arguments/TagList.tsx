@@ -22,47 +22,33 @@ import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { useDispatch, useSelector } from 'react-redux';
 import { useDialogs } from '../../hooks/useDialogs/useDialogs';
 import useNotifications from '../../hooks/useNotifications/useNotifications';
-import { AccionesTag, type Tag } from '../../store/actions/tag';
 import {
-  listaTagsSelector,
-  obtenerTagsEnProgresoSelector,
-  errorObtenerTagsSelector,
-  crearTagEnProgresoSelector,
-  actualizarTagEnProgresoSelector,
-} from '../../store/selectors/tag';
+  useGetTagsQuery,
+  useCreateTagMutation,
+  useUpdateTagMutation,
+  useDeleteTagMutation,
+} from '../../store/adminApi';
+import type { Tag } from '../../store/adminApi';
 import PageContainer from './../PageContainer';
 
 export default function TagList() {
-  const dispatch = useDispatch<any>();
   const dialogs = useDialogs();
   const notifications = useNotifications();
 
-  const tags = useSelector(listaTagsSelector);
-  const isLoading = useSelector(obtenerTagsEnProgresoSelector);
-  const error = useSelector(errorObtenerTagsSelector);
-  const isCreating = useSelector(crearTagEnProgresoSelector);
-  const isUpdating = useSelector(actualizarTagEnProgresoSelector);
+  const { data: tags = [], isLoading, isFetching, error, refetch } = useGetTagsQuery();
+  const [createTag, { isLoading: isCreating }] = useCreateTagMutation();
+  const [updateTag, { isLoading: isUpdating }] = useUpdateTagMutation();
+  const [deleteTag] = useDeleteTagMutation();
 
   const [openDialog, setOpenDialog] = React.useState(false);
   const [editingTag, setEditingTag] = React.useState<Tag | null>(null);
   const [formData, setFormData] = React.useState({ name: '', imageURL: '' });
 
-  const loadData = React.useCallback(() => {
-    dispatch(AccionesTag.obtenerTags());
-  }, [dispatch]);
-
-  React.useEffect(() => {
-    loadData();
-  }, [loadData]);
-
   const handleRefresh = React.useCallback(() => {
-    if (!isLoading) {
-      loadData();
-    }
-  }, [isLoading, loadData]);
+    if (!isFetching) refetch();
+  }, [isFetching, refetch]);
 
   const handleOpenCreate = React.useCallback(() => {
     setEditingTag(null);
@@ -92,28 +78,27 @@ export default function TagList() {
 
     try {
       if (editingTag) {
-        await dispatch(AccionesTag.actualizarTag({
+        await updateTag({
           ...editingTag,
           name: formData.name,
           imageURL: formData.imageURL || undefined,
-        }));
+        }).unwrap();
         notifications.show('Categoría actualizada exitosamente', { severity: 'success' });
       } else {
-        await dispatch(AccionesTag.crearTag({
+        await createTag({
           name: formData.name,
           imageURL: formData.imageURL || undefined,
-        }));
+        }).unwrap();
         notifications.show('Categoría creada exitosamente', { severity: 'success' });
       }
       handleCloseDialog();
-      loadData();
-    } catch (error) {
+    } catch (err) {
       notifications.show(
-        extractErrorMessage(error),
+        extractErrorMessage(err),
         { severity: 'error' }
       );
     }
-  }, [formData, editingTag, dispatch, notifications, handleCloseDialog, loadData]);
+  }, [formData, editingTag, createTag, updateTag, notifications, handleCloseDialog]);
 
   const handleDelete = React.useCallback((tag: Tag) => async () => {
     const confirmed = await dialogs.confirm(
@@ -128,17 +113,16 @@ export default function TagList() {
 
     if (confirmed) {
       try {
-        await dispatch(AccionesTag.borrarTag(tag.id));
+        await deleteTag(tag.id).unwrap();
         notifications.show('Categoría eliminada exitosamente', { severity: 'success' });
-        loadData();
-      } catch (error) {
+      } catch (err) {
         notifications.show(
-          extractErrorMessage(error),
+          extractErrorMessage(err),
           { severity: 'error' }
         );
       }
     }
-  }, [dialogs, dispatch, notifications, loadData]);
+  }, [dialogs, deleteTag, notifications]);
 
   const columns = React.useMemo<GridColDef[]>(
     () => [
@@ -219,12 +203,12 @@ export default function TagList() {
     >
       <Box sx={{ flex: 1, width: '100%' }}>
         {error ? (
-          <Alert severity="error">{error.message}</Alert>
+          <Alert severity="error">{extractErrorMessage(error)}</Alert>
         ) : (
           <DataGrid
-            rows={tags || []}
+            rows={tags}
             columns={columns}
-            loading={isLoading}
+            loading={isLoading || isFetching}
             disableRowSelectionOnClick
             autoHeight
             sx={{

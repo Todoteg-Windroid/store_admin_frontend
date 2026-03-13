@@ -3,19 +3,14 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import { useNavigate, useParams } from 'react-router';
-import { useDispatch, useSelector } from 'react-redux';
 import useNotifications from '../hooks/useNotifications/useNotifications';
 import { extractErrorMessage } from '../utils/errorUtils';
-import { AccionesProduct } from '../store/actions/product';
-import { AccionesTag } from '../store/actions/tag';
-import { AccionesVariant } from '../store/actions/variant';
 import {
-  productoActualSelector,
-  obtenerProductoEnProgresoSelector,
-  errorObtenerProductoSelector,
-} from '../store/selectors/product';
-import { listaTagsSelector } from '../store/selectors/tag';
-import { listaVariantesSelector } from '../store/selectors/variant';
+  useGetProductByIdQuery,
+  useUpdateProductMutation,
+  useGetTagsQuery,
+  useGetVariantsQuery,
+} from '../store/adminApi';
 import ProductForm, {
   type FormFieldValue,
   type ProductFormState,
@@ -32,7 +27,6 @@ const generateSlug = (title: string): string => {
     .replace(/^-+|-+$/g, '');
 };
 
-// Validación simple
 const validateProduct = (values: Partial<UpdateProductRequest>) => {
   const errors: Partial<Record<keyof UpdateProductRequest, string>> = {};
 
@@ -140,41 +134,28 @@ function ProductEditForm({
 
 export default function ProductEdit() {
   const { productId } = useParams();
-  const dispatch = useDispatch<any>();
 
-  const product = useSelector(productoActualSelector);
-  const isLoading = useSelector(obtenerProductoEnProgresoSelector);
-  const error = useSelector(errorObtenerProductoSelector);
+  const { data: product, isLoading, error } = useGetProductByIdQuery(
+    Number(productId),
+    { skip: !productId },
+  );
 
-  // Datos del formulario via Redux — igual que ProductCreate
-  const tags = useSelector(listaTagsSelector) || [];
-  const variantTypes = useSelector(listaVariantesSelector) || [];
-
-  // Un solo useEffect: carga producto + catálogos en paralelo
-  React.useEffect(() => {
-    if (productId) {
-      dispatch(AccionesProduct.obtenerProductoPorId(Number(productId)));
-    }
-    dispatch(AccionesTag.obtenerTags());
-    dispatch(AccionesVariant.obtenerVariantes());
-
-    return () => {
-      dispatch(AccionesProduct.limpiarProductoActual());
-    };
-  }, [dispatch, productId]);
+  const { data: tags = [] } = useGetTagsQuery();
+  const { data: variantTypes = [] } = useGetVariantsQuery();
+  const [updateProduct] = useUpdateProductMutation();
 
   const handleSubmit = React.useCallback(
     async (formValues: Partial<ProductFormState['values']>) => {
       if (productId) {
-        await dispatch(
-          AccionesProduct.actualizarProducto(Number(productId), formValues as UpdateProductRequest),
-        );
+        await updateProduct({
+          id: Number(productId),
+          body: formValues as UpdateProductRequest,
+        }).unwrap();
       }
     },
-    [productId, dispatch],
+    [productId, updateProduct],
   );
 
-  // Convertir producto a valores iniciales del formulario (memoizado, solo recalcula cuando product cambia)
   const initialValues = React.useMemo<Partial<ProductFormState['values']> | null>(() => {
     if (!product) return null;
     return {
@@ -199,7 +180,6 @@ export default function ProductEdit() {
     };
   }, [product]);
 
-  // Conditional rendering directo — sin useMemo sobre JSX
   const renderContent = () => {
     if (isLoading) {
       return (
@@ -222,7 +202,7 @@ export default function ProductEdit() {
     if (error) {
       return (
         <Box sx={{ flexGrow: 1 }}>
-          <Alert severity="error">{error.message}</Alert>
+          <Alert severity="error">{extractErrorMessage(error)}</Alert>
         </Box>
       );
     }
