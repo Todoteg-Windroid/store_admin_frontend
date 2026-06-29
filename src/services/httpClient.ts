@@ -53,8 +53,9 @@ const processQueue = (error: any, token: string | null) => {
 const configResponseError = async (error: AxiosError) => {
     const originalRequest = error.config as any; // 'any' para poder añadir la propiedad _retry
 
-    // Si el error no es 401, o si ya hemos reintentado, simplemente rechaza
-    if (error.response?.status !== 403 || originalRequest._retry) {
+    // Si el error no es 401/403, o si ya hemos reintentado, simplemente rechaza
+    const status = error.response?.status;
+    if ((status !== 401 && status !== 403) || originalRequest._retry) {
         return Promise.reject(error);
     }
 

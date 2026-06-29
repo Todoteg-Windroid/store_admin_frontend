@@ -157,19 +157,13 @@ export default function UserShow() {
             <Typography variant="h6" gutterBottom>Métricas de la Cuenta</Typography>
             <Divider sx={{ mb: 2 }} />
             <Grid container spacing={2} textAlign="center">
-              <Grid size={{ xs: 6, sm: 4 }}>
-                <Typography variant="h4" color="primary">{user.totalOrders}</Typography>
+              <Grid size={{ xs: 6, sm: 6 }}>
+                <Typography variant="h4" color="primary">{user.totalOrders ?? 0}</Typography>
                 <Typography variant="body2" color="text.secondary">Pedidos</Typography>
               </Grid>
-              <Grid size={{ xs: 6, sm: 4 }}>
-                <Typography variant="h4" color="secondary">{user.totalFavorites}</Typography>
+              <Grid size={{ xs: 6, sm: 6 }}>
+                <Typography variant="h4" color="secondary">{user.totalFavorites ?? 0}</Typography>
                 <Typography variant="body2" color="text.secondary">Favoritos</Typography>
-              </Grid>
-              <Grid size={{ xs: 6, sm: 4 }}>
-                <Typography variant="h4" color="success.main">
-                  {user.account?.pointsPerPurchase || 0}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">Puntos</Typography>
               </Grid>
             </Grid>
           </Paper>
