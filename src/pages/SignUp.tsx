@@ -150,7 +150,9 @@ export default function SignUp(props: { disableCustomTheme?: boolean }) {
     }
 
     const data = new FormData(event.currentTarget);
-    
+
+    const addressLine1 = (data.get('addressLine1') as string || "").trim();
+
     const userData = {
       email: data.get('email') as string,
       name: data.get('name') as string,
@@ -161,11 +163,16 @@ export default function SignUp(props: { disableCustomTheme?: boolean }) {
         pointsPerPurchase: 0,
         isActive: true
       },
-      address: {
-        street: data.get('street') as string || "",
-        streetNumber: data.get('streetNumber') as string || "",
-        distric: data.get('district') as string || ""
-      }
+      // La dirección es opcional: solo se envía si el usuario la diligenció
+      address: addressLine1 ? {
+        country: data.get('country') as string || "",
+        addressLine1,
+        addressLine2: data.get('addressLine2') as string || "",
+        city: data.get('city') as string || "",
+        state: data.get('state') as string || "",
+        postalCode: data.get('postalCode') as string || "",
+        district: data.get('district') as string || ""
+      } : null
     };
 
     dispatch(signUpUser(userData));
@@ -270,36 +277,84 @@ export default function SignUp(props: { disableCustomTheme?: boolean }) {
             </Typography>
 
             <FormControl>
-              <FormLabel htmlFor="street">Street</FormLabel>
+              <FormLabel htmlFor="addressLine1">Address Line 1</FormLabel>
               <TextField
                 fullWidth
-                id="street"
-                name="street"
-                placeholder="Calle 10"
+                id="addressLine1"
+                name="addressLine1"
+                placeholder="Carrera 7 #45-23 / 1600 Pennsylvania Ave NW"
                 variant="outlined"
                 disabled={isLoading}
               />
             </FormControl>
 
             <FormControl>
-              <FormLabel htmlFor="streetNumber">Street Number</FormLabel>
+              <FormLabel htmlFor="addressLine2">Address Line 2 (Optional)</FormLabel>
               <TextField
                 fullWidth
-                id="streetNumber"
-                name="streetNumber"
-                placeholder="15-20"
+                id="addressLine2"
+                name="addressLine2"
+                placeholder="Apto 302, Suite 500, Torre B"
                 variant="outlined"
                 disabled={isLoading}
               />
             </FormControl>
 
             <FormControl>
-              <FormLabel htmlFor="district">District</FormLabel>
+              <FormLabel htmlFor="country">Country</FormLabel>
+              <TextField
+                fullWidth
+                id="country"
+                name="country"
+                placeholder="Colombia"
+                variant="outlined"
+                disabled={isLoading}
+              />
+            </FormControl>
+
+            <FormControl>
+              <FormLabel htmlFor="city">City</FormLabel>
+              <TextField
+                fullWidth
+                id="city"
+                name="city"
+                placeholder="Bogotá"
+                variant="outlined"
+                disabled={isLoading}
+              />
+            </FormControl>
+
+            <FormControl>
+              <FormLabel htmlFor="state">State / Province</FormLabel>
+              <TextField
+                fullWidth
+                id="state"
+                name="state"
+                placeholder="Cundinamarca"
+                variant="outlined"
+                disabled={isLoading}
+              />
+            </FormControl>
+
+            <FormControl>
+              <FormLabel htmlFor="postalCode">Postal Code</FormLabel>
+              <TextField
+                fullWidth
+                id="postalCode"
+                name="postalCode"
+                placeholder="110111"
+                variant="outlined"
+                disabled={isLoading}
+              />
+            </FormControl>
+
+            <FormControl>
+              <FormLabel htmlFor="district">District / Neighborhood</FormLabel>
               <TextField
                 fullWidth
                 id="district"
                 name="district"
-                placeholder="Centro"
+                placeholder="Chapinero"
                 variant="outlined"
                 disabled={isLoading}
               />

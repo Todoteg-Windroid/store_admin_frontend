@@ -32,6 +32,7 @@ export interface OrderDetailDTO {
     amount: number;
     date: string;
     status: string;
+    shippingAddress: string | null;
     customer: CustomerBasicDTO;
     items: OrderItemDTO[];
 }

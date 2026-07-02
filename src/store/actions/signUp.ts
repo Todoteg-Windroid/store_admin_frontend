@@ -2,6 +2,7 @@ import {  type Dispatch } from "@reduxjs/toolkit";
 import { signUpUrl } from "../../constants/serviceUrl";
 import httpClient from "../../services/httpClient";
 import { decodeToken, setToken, setRefreshToken } from "../../utils/tokenManagement";
+import { extractErrorMessage } from "../../utils/errorUtils";
 import { AccionesSesion } from "./session";
 
 export enum TipoAccionesSignUp {
@@ -22,10 +23,14 @@ export interface SignUpData {
         isActive: boolean;
     };
     address: {
-        street: string;
-        streetNumber: string;
-        distric: string;
-    };
+        country: string;
+        addressLine1: string;
+        addressLine2?: string;
+        city: string;
+        state?: string;
+        postalCode?: string;
+        district?: string;
+    } | null;
 }
 
 // Function THUNK para registro de usuario
@@ -62,7 +67,8 @@ export const signUpUser = (userData: SignUpData) => async (dispatch: Dispatch<an
         }
     } catch (error) {
         console.log(error)
-        dispatch(AccionesSesion.errorInicioSesion(JSON.parse(JSON.stringify(error)) as Error))
+        // Mensaje descriptivo del backend en lugar del error crudo de axios
+        dispatch(AccionesSesion.errorInicioSesion({ name: 'AuthenticationError', message: extractErrorMessage(error) } as Error))
     }
     
     dispatch(AccionesSesion.cambiarEstadoDeCarga(false))

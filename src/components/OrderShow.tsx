@@ -132,6 +132,14 @@ export default function OrderShow() {
             <Typography variant="body2" color="text.secondary">{order.customer?.email}</Typography>
           </Paper>
 
+          <Paper sx={{ p: 3, mb: 3 }}>
+            <Typography variant="h6" gutterBottom>Dirección de Envío</Typography>
+            <Divider sx={{ mb: 2 }} />
+            <Typography variant="body2" color={order.shippingAddress ? 'text.primary' : 'text.secondary'}>
+              {order.shippingAddress || 'Sin dirección registrada'}
+            </Typography>
+          </Paper>
+
           <Paper sx={{ p: 3 }}>
             <Typography variant="h6" gutterBottom>Estado</Typography>
             <Divider sx={{ mb: 2 }} />
