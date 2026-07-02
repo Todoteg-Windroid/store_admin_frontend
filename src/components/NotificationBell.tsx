@@ -66,7 +66,7 @@ export default function NotificationBell() {
     const [notifications, setNotifications] = React.useState<NotificationDTO[]>([]);
     const [unreadCount, setUnreadCount] = React.useState(0);
     const [loading, setLoading] = React.useState(false);
-    const [page, setPage] = React.useState(0);
+    const [nextCursor, setNextCursor] = React.useState<number | null>(null);
     const [hasMore, setHasMore] = React.useState(false);
     const eventSourceRef = React.useRef<EventSource | null>(null);
 
@@ -93,19 +93,19 @@ export default function NotificationBell() {
 
     const handleOpen = (e: React.MouseEvent<HTMLButtonElement>) => {
         setAnchorEl(e.currentTarget);
-        loadPage(0, true);
+        loadPage(null, true);
     };
 
     const handleClose = () => setAnchorEl(null);
 
-    const loadPage = (p: number, reset = false) => {
+    const loadPage = (cursor: number | null, reset = false) => {
         setLoading(true);
-        notificationService.getNotifications(p, 20)
+        notificationService.getNotifications(cursor, 10)
             .then((res: any) => {
                 const data = res.data;
-                setNotifications(prev => reset ? data.content : [...prev, ...data.content]);
-                setHasMore(!data.last);
-                setPage(p);
+                setNotifications(prev => reset ? data.items : [...prev, ...data.items]);
+                setHasMore(data.hasMore);
+                setNextCursor(data.nextCursor);
             })
             .catch(() => {})
             .finally(() => setLoading(false));
@@ -232,7 +232,7 @@ export default function NotificationBell() {
 
                     {hasMore && !loading && (
                         <Box sx={{ p: 1, textAlign: 'center' }}>
-                            <Button size="small" onClick={() => loadPage(page + 1)}>Ver más</Button>
+                            <Button size="small" onClick={() => loadPage(nextCursor)}>Ver más</Button>
                         </Box>
                     )}
                 </Box>

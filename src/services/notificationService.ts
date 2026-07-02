@@ -16,14 +16,20 @@ export interface NotificationDTO {
     createdAt: string;
 }
 
+export interface NotificationPageDTO {
+    items: NotificationDTO[];
+    nextCursor: number | null;
+    hasMore: boolean;
+}
+
 const notificationService = {
     getStreamUrl: (): string => {
         const token = getToken();
         return `${BASE_URL}/admin/notifications/stream?token=${token ?? ''}`;
     },
 
-    getNotifications: (page = 0, size = 20) =>
-        httpClient.get(`/admin/notifications?page=${page}&size=${size}`),
+    getNotifications: (cursor: number | null = null, size = 10) =>
+        httpClient.get(`/admin/notifications?size=${size}${cursor != null ? `&cursor=${cursor}` : ''}`),
 
     getUnreadCount: () =>
         httpClient.get('/admin/notifications/unread-count'),
