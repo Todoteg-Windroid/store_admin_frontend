@@ -2,6 +2,7 @@ import { createAction, type Dispatch } from "@reduxjs/toolkit";
 import { loginUrl,usuarioIniciadoUrl, refreshTokenUrl } from "../../constants/serviceUrl";
 import httpClient from "../../services/httpClient";
 import { decodeToken, setToken, setRefreshToken, getRefreshToken, removeToken, removeRefreshToken } from "../../utils/tokenManagement";
+import { extractErrorMessage } from "../../utils/errorUtils";
 
 export enum TipoAccionesSesion{
     INICIO_SESION_EXITOSA = 'INICIO_SESION_EXITOSA',
@@ -59,7 +60,10 @@ export const loginUser = (userData: any) => async (dispatch: Dispatch) => {
         }
     } catch (error) {
         console.log(error)
-        dispatch(errorInicioSesion(JSON.parse(JSON.stringify(error)) as Error))
+        // Extraer el mensaje descriptivo del backend ANTES de serializar:
+        // un AxiosError serializado pierde response.data y quedaría el
+        // mensaje crudo "Request failed with status code 401"
+        dispatch(errorInicioSesion({ name: 'AuthenticationError', message: extractErrorMessage(error) } as Error))
     }
     dispatch(cambiarEstadoDeCarga(false))
 }

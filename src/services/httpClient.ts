@@ -53,6 +53,16 @@ const processQueue = (error: any, token: string | null) => {
 const configResponseError = async (error: AxiosError) => {
     const originalRequest = error.config as any; // 'any' para poder añadir la propiedad _retry
 
+    // Los endpoints de autenticación NUNCA deben disparar el flujo de refresh:
+    // un 401 en /login son credenciales incorrectas, no un token expirado.
+    // Sin esta guarda, el interceptor redirige (recarga la página) y el
+    // usuario jamás ve el mensaje de error.
+    const requestUrl: string = originalRequest?.url || '';
+    const isAuthEndpoint = requestUrl.includes('/login') || requestUrl.includes('/refresh');
+    if (isAuthEndpoint) {
+        return Promise.reject(error);
+    }
+
     // Si el error no es 401/403, o si ya hemos reintentado, simplemente rechaza
     const status = error.response?.status;
     if ((status !== 401 && status !== 403) || originalRequest._retry) {
