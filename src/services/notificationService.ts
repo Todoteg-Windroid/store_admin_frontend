@@ -11,6 +11,7 @@ export interface NotificationDTO {
     message: string;
     relatedEntityType: string;
     relatedEntityId: number;
+    relatedVariantId: number | null;
     read: boolean;
     createdAt: string;
 }

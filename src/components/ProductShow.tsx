@@ -16,7 +16,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ImageIcon from '@mui/icons-material/Image';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useDialogs } from '../hooks/useDialogs/useDialogs';
 import useNotifications from '../hooks/useNotifications/useNotifications';
 import {
@@ -28,6 +28,12 @@ import PageContainer from './PageContainer';
 export default function ProductShow() {
   const { productId } = useParams();
   const navigate = useNavigate();
+  // ?variant={id} llega desde las notificaciones de stock para enfocar la variante afectada
+  const [searchParams] = useSearchParams();
+  const focusedVariantId = searchParams.get('variant');
+  const focusedVariantRef = React.useCallback((node: HTMLDivElement | null) => {
+    if (node) node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, []);
 
   const dialogs = useDialogs();
   const notifications = useNotifications();
@@ -165,7 +171,7 @@ export default function ProductShow() {
               <Box
                 className="quill-content"
                 dangerouslySetInnerHTML={{ __html: product.description || '' }}
-                sx={{ mb: 1, '& img': { maxWidth: '100%', height: 'auto' } }}
+                sx={{ mb: 1, overflowX: 'hidden', '& img': { maxWidth: '100%', height: 'auto' } }}
               />
             </Paper>
           </Grid>
@@ -197,14 +203,16 @@ export default function ProductShow() {
             </Paper>
           </Grid>
 
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Paper sx={{ px: 2, py: 1 }}>
-              <Typography variant="overline">Stock</Typography>
-              <Typography variant="h6" sx={{ mb: 1 }}>
-                {product.stock}
-              </Typography>
-            </Paper>
-          </Grid>
+          {(!product.variants || product.variants.length === 0) && (
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Paper sx={{ px: 2, py: 1 }}>
+                <Typography variant="overline">Stock</Typography>
+                <Typography variant="h6" sx={{ mb: 1 }}>
+                  {product.stock}
+                </Typography>
+              </Paper>
+            </Grid>
+          )}
 
           {/* Atributos */}
           <Grid size={12}>
@@ -222,8 +230,23 @@ export default function ProductShow() {
                     Sin variantes
                   </Typography>
                 ) : (
-                  product.variants.map((v: any) => (
-                    <Box key={v.id} sx={{ p: 1, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                  product.variants.map((v: any) => {
+                    const isFocused = focusedVariantId != null && String(v.id) === focusedVariantId;
+                    return (
+                    <Box
+                      key={v.id}
+                      ref={isFocused ? focusedVariantRef : undefined}
+                      sx={{
+                        p: 1,
+                        border: isFocused ? 2 : 1,
+                        borderColor: isFocused ? 'warning.main' : 'divider',
+                        borderRadius: 1,
+                        bgcolor: isFocused ? 'action.hover' : 'transparent',
+                      }}
+                    >
+                      {isFocused && (
+                        <Chip label="Variante notificada" size="small" color="warning" sx={{ mb: 0.5 }} />
+                      )}
                       <Typography variant="body2" sx={{ fontWeight: 'bold' }}>SKU: {v.sku} - Stock: {v.stock}</Typography>
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
                         {v.options?.map((opt: any) => (
@@ -237,7 +260,8 @@ export default function ProductShow() {
                         ))}
                       </Box>
                     </Box>
-                  ))
+                    );
+                  })
                 )}
               </Box>
             </Paper>

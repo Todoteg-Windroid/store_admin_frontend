@@ -18,8 +18,28 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import { useNavigate } from 'react-router';
 import notificationService from '../services/notificationService';
 import type { NotificationDTO } from '../services/notificationService';
+
+// Ruta destino según el tipo de notificación; null = solo informativa
+function getTargetRoute(notif: NotificationDTO): string | null {
+    if (!notif.relatedEntityId) return null;
+    switch (notif.type) {
+        case 'ORDER_CREATED':
+            return `/orders/${notif.relatedEntityId}`;
+        case 'LOW_STOCK':
+        case 'OUT_OF_STOCK':
+            // Notificaciones previas al cambio de esquema apuntaban a la variante:
+            // sin productId no hay destino navegable
+            if (notif.relatedEntityType !== 'PRODUCT') return null;
+            return notif.relatedVariantId
+                ? `/products/${notif.relatedEntityId}?variant=${notif.relatedVariantId}`
+                : `/products/${notif.relatedEntityId}`;
+        default:
+            return null;
+    }
+}
 
 function getIcon(type: NotificationDTO['type']) {
     switch (type) {
@@ -41,6 +61,7 @@ function timeAgo(dateStr: string): string {
 }
 
 export default function NotificationBell() {
+    const navigate = useNavigate();
     const [anchorEl, setAnchorEl] = React.useState<HTMLButtonElement | null>(null);
     const [notifications, setNotifications] = React.useState<NotificationDTO[]>([]);
     const [unreadCount, setUnreadCount] = React.useState(0);
@@ -97,6 +118,15 @@ export default function NotificationBell() {
         setUnreadCount(prev => Math.max(0, prev - 1));
     };
 
+    const handleClickNotification = (notif: NotificationDTO) => {
+        handleMarkRead(notif);
+        const route = getTargetRoute(notif);
+        if (route) {
+            handleClose();
+            navigate(route);
+        }
+    };
+
     const handleDelete = (e: React.MouseEvent, id: number) => {
         e.stopPropagation();
         const wasUnread = notifications.find(n => n.id === id && !n.read);
@@ -151,7 +181,7 @@ export default function NotificationBell() {
                                     {i > 0 && <Divider component="li" />}
                                     <ListItem
                                         alignItems="flex-start"
-                                        onClick={() => handleMarkRead(notif)}
+                                        onClick={() => handleClickNotification(notif)}
                                         sx={{
                                             cursor: 'pointer',
                                             bgcolor: notif.read ? 'transparent' : 'action.hover',
