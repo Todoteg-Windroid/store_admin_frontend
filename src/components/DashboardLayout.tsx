@@ -7,6 +7,7 @@ import { Outlet } from 'react-router';
 import DashboardHeader from './DashboardHeader';
 import DashboardSidebar from './DashboardSidebar';
 import SitemarkIcon from './SitemarkIcon';
+import { AdminChatProvider } from '../context/AdminChatContext';
 
 
 /**
@@ -91,50 +92,52 @@ export default function DashboardLayout() {
   const layoutRef = React.useRef<HTMLDivElement>(null);
 
   return (
-    <Box
-      ref={layoutRef}
-      sx={{
-        position: 'relative',
-        display: 'flex',
-        overflow: 'hidden',
-        height: '100vh',
-        width: '100%',
-      }}
-    >
-      <DashboardHeader
-        logo={<SitemarkIcon />}
-        title=""
-        menuOpen={isNavigationExpanded}
-        onToggleMenu={handleToggleHeaderMenu}
-      />
-      <DashboardSidebar
-        expanded={isNavigationExpanded}
-        setExpanded={setIsNavigationExpanded}
-        container={layoutRef?.current ?? undefined}
-      />
+    <AdminChatProvider>
       <Box
+        ref={layoutRef}
         sx={{
+          position: 'relative',
           display: 'flex',
-          flexDirection: 'column',
-          flex: 1,
-          minWidth: 0,
+          overflow: 'hidden',
+          height: '100vh',
+          width: '100%',
         }}
       >
-        <Toolbar sx={{ displayPrint: 'none' }} />
+        <DashboardHeader
+          logo={<SitemarkIcon />}
+          title=""
+          menuOpen={isNavigationExpanded}
+          onToggleMenu={handleToggleHeaderMenu}
+        />
+        <DashboardSidebar
+          expanded={isNavigationExpanded}
+          setExpanded={setIsNavigationExpanded}
+          container={layoutRef?.current ?? undefined}
+        />
         <Box
-          component="main"
           sx={{
             display: 'flex',
             flexDirection: 'column',
             flex: 1,
-            overflow: 'auto',
+            minWidth: 0,
           }}
         >
-          <React.Suspense fallback={null}>
-            <Outlet />
-          </React.Suspense>
+          <Toolbar sx={{ displayPrint: 'none' }} />
+          <Box
+            component="main"
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              flex: 1,
+              overflow: 'auto',
+            }}
+          >
+            <React.Suspense fallback={null}>
+              <Outlet />
+            </React.Suspense>
+          </Box>
         </Box>
       </Box>
-    </Box>
+    </AdminChatProvider>
   );
 }

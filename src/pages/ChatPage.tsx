@@ -15,7 +15,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import SendIcon from '@mui/icons-material/Send';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
-import { useAdminChat, AdminChatProvider } from '../context/AdminChatContext';
+import { useAdminChat } from '../context/AdminChatContext';
 
 function ChatPageContent() {
     const {
@@ -263,9 +263,5 @@ function ChatPageContent() {
 }
 
 export default function ChatPage() {
-    return (
-        <AdminChatProvider>
-            <ChatPageContent />
-        </AdminChatProvider>
-    );
+    return <ChatPageContent />;
 }

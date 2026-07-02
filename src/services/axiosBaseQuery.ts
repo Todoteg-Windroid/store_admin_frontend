@@ -28,11 +28,11 @@ export const axiosBaseQuery: BaseQueryFn<AxiosBaseQueryArgs, unknown, unknown> =
     } else if (upperMethod === 'POST') {
       result = await httpClient.post(url, data, { params });
     } else if (upperMethod === 'PUT') {
-      result = await httpClient.put(url, data);
+      result = await httpClient.put(url, data, { params });
     } else if (upperMethod === 'PATCH') {
-      result = await httpClient.patch(url, data);
+      result = await httpClient.patch(url, data, { params });
     } else if (upperMethod === 'DELETE') {
-      result = await httpClient.delete(url);
+      result = await httpClient.delete(url, { params });
     } else {
       return { error: { status: 'CUSTOM_ERROR', error: `Método HTTP no soportado: ${method}` } };
     }

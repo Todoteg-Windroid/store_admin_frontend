@@ -15,6 +15,7 @@ import Button from '@mui/material/Button';
 import { getToken } from '../utils/tokenManagement';
 import { CerrarSesion } from '../store/actions/session';
 import { useDispatch } from 'react-redux';
+import NotificationBell from './NotificationBell';
 
 const AppBar = styled(MuiAppBar)(({ theme }) => ({
   borderWidth: 0,
@@ -121,7 +122,8 @@ export default function DashboardHeader({
             spacing={1}
             sx={{ marginLeft: 'auto' }}
           >
-            <Stack direction="row" alignItems="center">
+            <Stack direction="row" alignItems="center" spacing={0.5}>
+              {getToken() && <NotificationBell />}
               <ThemeSwitcher />
             </Stack>
             {getToken() && <Button onClick={() => {

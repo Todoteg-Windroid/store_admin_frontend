@@ -191,7 +191,7 @@ export const adminApi = createApi({
     }),
 
     updateOrderStatus: builder.mutation<OrderDetailDTO, { id: number; status: string }>({
-      query: ({ id, status }) => ({ url: `${ordersUrl}/${id}/status`, method: 'PATCH', data: { status } }),
+      query: ({ id, status }) => ({ url: `${ordersUrl}/${id}/status`, method: 'PATCH', params: { status } }),
       transformResponse: (response: ApiEnvelope<OrderDetailDTO>) => response.data,
       invalidatesTags: (_result, _error, { id }) => [
         { type: TAGS.Order, id },
