@@ -26,6 +26,7 @@ const generateSlug = (title: string): string => {
 const INITIAL_FORM_VALUES: Partial<ProductFormState['values']> = {
   status: 'draft',
   type: 'product',
+  requiresShipping: true,
   stock: 0,
   tagIds: [],
   attributes: {},

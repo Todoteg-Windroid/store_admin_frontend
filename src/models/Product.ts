@@ -39,6 +39,7 @@ export interface Product {
     stock: number;
     status: 'draft' | 'published';
     type: 'product' | 'service';
+    requiresShipping: boolean;
     published: string;
     tags: TagDTO[];
     images: ImageDTO[];
@@ -92,6 +93,7 @@ export interface CreateProductRequest {
     slug: string;
     status: 'draft' | 'published';
     type: 'product' | 'service';
+    requiresShipping?: boolean;
     stock?: number;
     tagIds: number[];
     attributes?: Record<string, string>;
@@ -105,6 +107,7 @@ export interface UpdateProductRequest {
     slug?: string;
     status?: 'draft' | 'published';
     type?: 'product' | 'service';
+    requiresShipping?: boolean;
     stock?: number;
     tagIds?: number[];
     attributes?: Record<string, string>;

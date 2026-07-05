@@ -33,7 +33,7 @@ export interface ProductFormState {
   errors: Partial<Record<keyof CreateProductRequest, string>>;
 }
 
-export type FormFieldValue = string | number | number[] | Record<string, string> | ProductVariantRequestDTO[] | null;
+export type FormFieldValue = string | number | boolean | number[] | Record<string, string> | ProductVariantRequestDTO[] | null;
 
 export interface ProductFormProps {
   formState: ProductFormState;
@@ -443,6 +443,21 @@ export default function ProductForm(props: ProductFormProps) {
               </Select>
               <FormHelperText>{' '}</FormHelperText>
             </FormControl>
+          </Grid>
+          <Grid size={12}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={formValues.requiresShipping ?? true}
+                  onChange={(e) => onFieldChange('requiresShipping', e.target.checked)}
+                />
+              }
+              label="Requiere entrega física (dirección del cliente)"
+            />
+            <FormHelperText sx={{ mt: -0.5, ml: 4 }}>
+              Activado para productos físicos y servicios presenciales. Desactivalo para
+              cursos o servicios remotos: el checkout no pedirá dirección.
+            </FormHelperText>
           </Grid>
           <Grid size={12}>
             <OptimizedTextField 

@@ -165,6 +165,7 @@ export default function ProductEdit() {
       slug: product.slug,
       status: product.status,
       type: product.type ?? 'product',
+      requiresShipping: product.requiresShipping ?? true,
       stock: product.stock ?? 0,
       tagIds: product.tags.map((t: any) => t.id),
       attributes: product.attributes || {},
